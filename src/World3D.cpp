@@ -10,7 +10,7 @@ namespace {
 constexpr float kNear = 0.15f;
 
 struct Face {
-    std::vector<D2D1_POINT_2F> points;
+    std::vector<Point2F> points;
     float depth;
     Color color;
 };
@@ -35,8 +35,8 @@ bool makeFace(const std::vector<Vec3>& view, Color color, const Camera& camera,
     out.color = color;
     float depth = 0.f;
     auto emit = [&](const Vec3& v) {
-        out.points.push_back(D2D1::Point2F(width * 0.5f + v.x / v.z * focal,
-                                           height * 0.5f - v.y / v.z * focal));
+        out.points.push_back(Point2F{width * 0.5f + v.x / v.z * focal,
+                                           height * 0.5f - v.y / v.z * focal});
         depth += v.z;
     };
     for (size_t i = 0; i < view.size(); ++i) {

@@ -64,6 +64,7 @@ constexpr int kUiReset = 450;
 constexpr int kUiSettingsTabBase = 460;
 constexpr int kUiLanguageTurkish = 490;
 constexpr int kUiLanguageEnglish = 491;
+constexpr int kUiLanguageSpanish = 492;
 constexpr int kUiModPageBase = 470;
 constexpr int kUiMenuPageBase = 480;
 constexpr int kUiRetry = 500;
@@ -82,6 +83,13 @@ const char* kModeTagsEn[] = {
     "MICRO PRECISION", "TARGET SWITCH", "ANGLE FLICK",
     "QUICK ACQUIRE", "RAMPING DIFFICULTY", "360 CAMERA",
     "MOVE + FIND", "CLOSE RANGE", "DODGE + SHOOT", "TAKE ANGLES", "POSITIONING",
+};
+
+const char* kModeTagsEs[] = {
+    "FLICK + GRID", "REACCIÓN", "TRACKING", "STRAFE TRACK",
+    "MICRO PRECISION", "CAMBIO DE OBJETIVO", "FLICK ANGULAR",
+    "ADQUISICIÓN RÁPIDA", "DIFICULTAD PROGRESIVA", "CÁMARA 360",
+    "MOVER + BUSCAR", "CORTO ALCANCE", "ESQUIVAR + DISPARAR", "ÁNGULOS", "POSICIONAMIENTO",
 };
 
 const Color kModeAccent[] = {
@@ -129,6 +137,24 @@ const char* kModeDescriptionsEn[] = {
     "Enter the ring and shoot; it moves after every 3 hits.",
 };
 
+const char* kModeDescriptionsEs[] = {
+    "Varios objetivos a la vez. Transiciones rápidas desde el centro y precisión.",
+    "Un objetivo aparece y desaparece. Captúralo a primera vista.",
+    "Sigue el objetivo en movimiento sin dejar de disparar.",
+    "Sigue los objetivos mientras se mueven lateralmente; mantén el ritmo.",
+    "Objetivos pequeños, puntuación alta. Micro control.",
+    "Cambia entre objetivos de distintos colores en el orden correcto.",
+    "Flicks rápidos en un solo movimiento a ángulos lejanos.",
+    "Objetivos de corta vida; los impactos más rápidos dan más bonus.",
+    "La dificultad aumenta gradualmente durante la ronda.",
+    "Cámara 360°; gira para encontrar objetivos detrás de ti.",
+    "Muévete por la arena y golpea objetivos en todas las direcciones.",
+    "Los objetivos solo se pueden golpear de cerca. Avanza y dispara.",
+    "Detén los objetivos que te persiguen antes de que te alcancen.",
+    "Atrapa objetivos ocultos detrás de pilares desde el lado.",
+    "Entra en el anillo y dispara; se mueve cada 3 impactos.",
+};
+
 const char* kPrinciples[] = {
     "FARE SAG  ->  HEDEFLER SOLA",
     "FARE SOL  ->  HEDEFLER SAGA",
@@ -141,6 +167,12 @@ const char* kPrinciplesEn[] = {
     "MOUSE RIGHT -> TARGETS LEFT", "MOUSE LEFT -> TARGETS RIGHT",
     "MOUSE DOWN -> TARGETS UP", "CROSSHAIR ALWAYS CENTERED", "LEFT CLICK -> FIRE"
 };
+
+const char* kPrinciplesEs[] = {
+    "RATÓN DERECHA -> OBJETIVOS IZQUIERDA", "RATÓN IZQUIERDA -> OBJETIVOS DERECHA",
+    "RATÓN ABAJO -> OBJETIVOS ARRIBA", "MIRA SIEMPRE CENTRADA", "CLIC IZQUIERDO -> DISPARAR"
+};
+
 
 const char* kTargetColorKeys[] = {
     "color_target", "color_secondary", "color_precision", "color_tracking",
@@ -155,6 +187,11 @@ const char* kTargetColorNames[] = {
 const char* kTargetColorNamesEn[] = {
     "PRIMARY TARGET", "SECONDARY TARGET", "PRECISION TARGET", "TRACKING TARGET",
     "HIT", "WORLD / GRID"
+};
+
+const char* kTargetColorNamesEs[] = {
+    "OBJETIVO PRINCIPAL", "OBJETIVO SECUNDARIO", "OBJETIVO DE PRECISIÓN", "OBJETIVO DE SEGUIMIENTO",
+    "IMPACTO", "MUNDO / GRID"
 };
 
 const Color kChColors[] = {
@@ -207,11 +244,11 @@ std::string modeKeyLabel(int index) {
 
 }  // namespace
 
-App::App(HWND hwnd, int width, int height)
-    : hwnd_(hwnd),
+App::App(const PlatformWindow& window, int width, int height)
+    : window_(window),
       width_(width),
       height_(height),
-      renderer_(hwnd, width, height),
+      renderer_(window, width, height),
       rng_(std::random_device{}()) {
     cfg_.load(configPath_);
     sensitivity_ = cfg_.getFloat("sensitivity", 0.0022f);
@@ -223,16 +260,16 @@ App::App(HWND hwnd, int width, int height)
 
 App::~App() {
     if (!cursorVisible_) {
-        ShowCursor(TRUE);
+        platformSetCursorVisible(window_, true);
     }
-    ClipCursor(nullptr);
+    platformReleaseCursorClip(window_);
 }
 
 void App::setCursorVisible(bool visible) {
     if (visible == cursorVisible_) {
         return;
     }
-    ShowCursor(visible ? TRUE : FALSE);
+    platformSetCursorVisible(window_, visible);
     cursorVisible_ = visible;
 }
 
@@ -257,8 +294,8 @@ void App::updateMovement(float dt) {
         return;
     }
     MoveInput input;
-    if (GetForegroundWindow() == hwnd_) {
-        auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
+    if (platformWindowHasFocus(window_)) {
+        auto down = [this](int key) { return platformKeyHeld(window_, key); };
         input.forward = (down('W') ? 1.f : 0.f) - (down('S') ? 1.f : 0.f);
         input.strafe = (down('D') ? 1.f : 0.f) - (down('A') ? 1.f : 0.f);
         input.jump = down(VK_SPACE);
@@ -294,29 +331,9 @@ void App::setDuration(int duration) {
 }
 
 void App::toggleFullscreen() {
-    const BOOL toFullscreen = cfg_.getBool("fullscreen", false) ? FALSE : TRUE;
-    if (toFullscreen) {
-        GetWindowRect(hwnd_, &savedWindowRect_);
-        MONITORINFO monitorInfo{};
-        monitorInfo.cbSize = sizeof(monitorInfo);
-        GetMonitorInfo(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST),
-                       &monitorInfo);
-        SetWindowLongPtr(hwnd_, GWL_STYLE, WS_POPUP | WS_VISIBLE);
-        SetWindowPos(hwnd_, HWND_TOP, monitorInfo.rcMonitor.left,
-                     monitorInfo.rcMonitor.top,
-                     monitorInfo.rcMonitor.right - monitorInfo.rcMonitor.left,
-                     monitorInfo.rcMonitor.bottom - monitorInfo.rcMonitor.top,
-                     SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        cfg_.setBool("fullscreen", true);
-    } else {
-        SetWindowLongPtr(hwnd_, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
-        const int w = savedWindowRect_.right - savedWindowRect_.left;
-        const int h = savedWindowRect_.bottom - savedWindowRect_.top;
-        SetWindowPos(hwnd_, HWND_TOP, savedWindowRect_.left,
-                     savedWindowRect_.top, w > 0 ? w : 1280, h > 0 ? h : 720,
-                     SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        cfg_.setBool("fullscreen", false);
-    }
+    const bool toFullscreen = !cfg_.getBool("fullscreen", false);
+    platformSetFullscreen(window_, toFullscreen);
+    cfg_.setBool("fullscreen", toFullscreen);
 }
 
 void App::onMouseMove(int x, int y) {
@@ -646,7 +663,7 @@ void App::update(float dt) {
             hitmarkerTime_ = 0.18f;
             spawnHitFx(stats_.score - scoreBefore);
             if (cfg_.getBool("hit_sound", true)) {
-                std::thread(Beep, static_cast<DWORD>(cfg_.getInt("hit_sound_freq", 880)), 18).detach();
+                std::thread([](int f) { platformBeep(f, 18); }, cfg_.getInt("hit_sound_freq", 880)).detach();
             }
         }
         if (stats_.misses > missesBefore) {
@@ -659,7 +676,7 @@ void App::update(float dt) {
     missFlash_ = std::max(0.f, missFlash_ - dt);
 }
 
-bool App::isHovered(const RECT& rect) const {
+bool App::isHovered(const Rect& rect) const {
     return mouse_.x >= rect.left && mouse_.x <= rect.right &&
            mouse_.y >= rect.top && mouse_.y <= rect.bottom;
 }
@@ -668,7 +685,7 @@ void App::addButton(int id, int x, int y, int w, int h) {
     UiElement element;
     element.id = id;
     element.kind = 0;
-    element.rect = RECT{x, y, x + w, y + h};
+    element.rect = Rect{x, y, x + w, y + h};
     elements_.push_back(element);
 }
 
@@ -677,7 +694,7 @@ void App::addSlider(int id, int x, int y, int w, int h,
     UiElement element;
     element.id = id;
     element.kind = 1;
-    element.rect = RECT{x, y, x + w, y + h};
+    element.rect = Rect{x, y, x + w, y + h};
     element.min = min;
     element.max = max;
     element.step = step;
@@ -821,7 +838,7 @@ void App::resetSettings() {
 void App::handleUiClick(const UiElement& element, int clickX) {
     if (element.kind == 1) {
         const float width = static_cast<float>(
-            std::max<LONG>(1, element.rect.right - element.rect.left));
+            std::max<int>(1, element.rect.right - element.rect.left));
         const float fraction = std::clamp(
             (static_cast<float>(clickX) - element.rect.left) / width, 0.f, 1.f);
         float value = element.min + fraction * (element.max - element.min);
@@ -944,6 +961,10 @@ void App::handleUiClick(const UiElement& element, int clickX) {
             break;
         case kUiLanguageEnglish:
             cfg_.setString("language", "en");
+            cfg_.save(configPath_);
+            break;
+        case kUiLanguageSpanish:
+            cfg_.setString("language", "es");
             cfg_.save(configPath_);
             break;
         case kUiRetry:
@@ -1223,7 +1244,7 @@ void App::drawHome() {
     renderer_.glow(pad + 21.f, top + 21.f, 46.f, Color{14, 221, 249}, 0.28f);
     renderer_.logo(pad, top, 42);
     renderer_.text(pad + 56, top + 2, "AIMHUB", white, 22, true, false, true);
-    renderer_.text(pad + 57, top + 28, tr(cfg_, "AIM ANTRENMAN SİSTEMİ", "AIM TRAINING SYSTEM"), Palette::dim(),
+    renderer_.text(pad + 57, top + 28, tr(cfg_, "AIM ANTRENMAN SİSTEMİ", "AIM TRAINING SYSTEM", "SISTEMA DE ENTRENAMIENTO AIM"), Palette::dim(),
                    10, true, false, true);
 
     const char* navLabels[3] = {"Oyna", "Ayarlar", "Hakkında"};
@@ -1234,7 +1255,7 @@ void App::drawHome() {
     const int navStart = right - (navW * 3 + navGap * 2);
     for (int i = 0; i < 3; ++i) {
         const int x = navStart + i * (navW + navGap);
-        const RECT r{x, top + 1, x + navW, top + 1 + navH};
+        const Rect r{x, top + 1, x + navW, top + 1 + navH};
         const bool hov = isHovered(r);
         renderer_.glass(x, top + 1, navW, navH, 20,
                         hov ? Color{34, 40, 66} : Color{20, 24, 42},
@@ -1259,26 +1280,26 @@ void App::drawHome() {
     renderer_.glow(pad + 17.f, heroTop + 15.f, 11.f, Palette::accent(),
                    0.25f + 0.35f * pulse);
     renderer_.circleA(pad + 17.f, heroTop + 15.f, 3.f, Palette::accent(), 1.f);
-    renderer_.text(pad + 30, heroTop + 7, tr(cfg_, "BAĞIMSIZ AIM ANTRENMANI", "STANDALONE AIM TRAINER"),
+    renderer_.text(pad + 30, heroTop + 7, tr(cfg_, "BAĞIMSIZ AIM ANTRENMANI", "STANDALONE AIM TRAINER", "ENTRENADOR AIM INDEPENDIENTE"),
                    Palette::accent(), 12, true, false, true);
 
     const int line1 = heroTop + 52;
     const int line2 = line1 + static_cast<int>(titleSize * 1.04f);
     renderer_.glow(pad + titleSize * 3.2f, line2 + titleSize * 0.55f,
                    titleSize * 4.2f, Palette::accent(), 0.16f);
-    renderer_.text(pad, line1, tr(cfg_, "ANTRENMAN YAP", "TRAIN YOUR"), white, titleSize, true, false,
+    renderer_.text(pad, line1, tr(cfg_, "ANTRENMAN YAP", "TRAIN YOUR", "ENTRENA TU"), white, titleSize, true, false,
                    true);
-    renderer_.text(pad, line2, tr(cfg_, "HASSASİYETİNİ GELİŞTİR.", "PRECISION."), Palette::accent(), titleSize,
+    renderer_.text(pad, line2, tr(cfg_, "HASSASİYETİNİ GELİŞTİR.", "PRECISION.", "PRECISIÓN."), Palette::accent(), titleSize,
                    true, false, true);
     const int subY = line2 + static_cast<int>(titleSize * 1.32f);
     renderer_.text(pad + 2, subY,
-                   tr(cfg_, "Tutarlılık kazan. Tepkini geliştir. Her atışı kontrol et.", "Build consistency. Improve reaction. Own every shot."),
+                   tr(cfg_, "Tutarlılık kazan. Tepkini geliştir. Her atışı kontrol et.", "Build consistency. Improve reaction. Own every shot.", "Gana constancia. Mejora la reacción. Domina cada disparo."),
                    Color{150, 160, 186}, 18, false, false);
 
     // ---- Özellik kartları -------------------------------------------------
     const int modeCount = static_cast<int>(ModeID::Count);
     const std::string vals[3] = {std::to_string(modeCount), "RAW", "LOCAL"};
-    const char* labels[3] = {tr(cfg_, "ANTRENMAN MODLARI", "TRAINING DRILLS"), tr(cfg_, "FARE GİRDİSİ", "MOUSE INPUT"), tr(cfg_, "İSTATİSTİKLERİN BİLGİSAYARINDA", "STATS ON YOUR PC")};
+    const char* labels[3] = {tr(cfg_, "ANTRENMAN MODLARI", "TRAINING DRILLS", "MODOS DE ENTRENAMIENTO"), tr(cfg_, "FARE GİRDİSİ", "MOUSE INPUT", "ENTRADA DEL RATÓN"), tr(cfg_, "İSTATİSTİKLERİN BİLGİSAYARINDA", "STATS ON YOUR PC", "ESTADÍSTICAS EN TU PC")};
     const int cardW = std::clamp((width_ * 36 / 100 - 28) / 3, 118, 168);
     const int cardH = 78;
     const int cardY = subY + 46;
@@ -1295,11 +1316,11 @@ void App::drawHome() {
 
     // ---- Ana eylem --------------------------------------------------------
     const int ctaY = std::min(height_ - 126, cardY + cardH + 34);
-    const RECT play{pad, ctaY, pad + 250, ctaY + 58};
+    const Rect play{pad, ctaY, pad + 250, ctaY + 58};
     const bool playHover = isHovered(play);
     gradientButton(renderer_, play.left, play.top, 250, 58, playHover,
                    Palette::accent(), Color{96, 165, 255});
-    renderer_.text(play.left + 118, play.top + 17, tr(cfg_, "ANTRENMANA BAŞLA", "START TRAINING"),
+    renderer_.text(play.left + 118, play.top + 17, tr(cfg_, "ANTRENMANA BAŞLA", "START TRAINING", "COMENZAR ENTRENAMIENTO"),
                    Color{6, 14, 20}, 16, true, true, true);
     chevron(renderer_, static_cast<float>(play.right - 34 + (playHover ? 3 : 0)),
             play.top + 29.f, 6.f, Color{6, 14, 20}, 2.4f);
@@ -1311,7 +1332,7 @@ void App::drawHome() {
                               Color{255, 255, 255}, 0.16f, 1.f);
     renderer_.text(pad + 303, ctaY + 20, "ENTER", Color{200, 208, 230}, 11,
                    true, true, true);
-    renderer_.text(pad + 344, ctaY + 20, tr(cfg_, "hızlı başlangıç", "quick start"), Palette::dim(), 13,
+    renderer_.text(pad + 344, ctaY + 20, tr(cfg_, "hızlı başlangıç", "quick start", "inicio rápido"), Palette::dim(), 13,
                    false, false);
 
     // ---- Sağ: canlı arena önizlemesi -------------------------------------
@@ -1327,9 +1348,9 @@ void App::drawHome() {
     renderer_.glow(panelX + 30.f, panelY + 30.f, 13.f, Palette::accent(),
                    0.30f + 0.40f * pulse);
     renderer_.circleA(panelX + 30.f, panelY + 30.f, 3.4f, Palette::accent(), 1.f);
-    renderer_.text(panelX + 44, panelY + 21, tr(cfg_, "CANLI ÖNİZLEME", "LIVE PREVIEW"), Color{200, 208, 230},
+    renderer_.text(panelX + 44, panelY + 21, tr(cfg_, "CANLI ÖNİZLEME", "LIVE PREVIEW", "VISTA PREVIA EN VIVO"), Color{200, 208, 230},
                    12, true, false, true);
-    renderer_.text(panelX + panelW - 24, panelY + 22, tr(cfg_, "ANTRENMAN ARENASI", "TRAINING ARENA"),
+    renderer_.text(panelX + panelW - 24, panelY + 22, tr(cfg_, "ANTRENMAN ARENASI", "TRAINING ARENA", "ARENA DE ENTRENAMIENTO"),
                    Palette::dim(), 10, true, true, true);
 
     const int ax = panelX + 18;
@@ -1392,7 +1413,7 @@ void App::drawHome() {
         tx0 += tw + 8;
     }
     renderer_.text(panelX + 22, panelY + panelH - 36,
-                   tr(cfg_, "Oyunlara müdahale yok. Hesap yok. Sadece antrenman.", "No game injection. No account. Just practice."),
+                   tr(cfg_, "Oyunlara müdahale yok. Hesap yok. Sadece antrenman.", "No game injection. No account. Just practice.", "Sin inyección en juegos. Sin cuenta. Solo práctica."),
                    Palette::dim(), 13, false, false);
 
     // ---- Alt durum çubuğu -------------------------------------------------
@@ -1401,19 +1422,19 @@ void App::drawHome() {
                     Color{255, 255, 255}, 0.07f, 1.f);
     renderer_.glow(pad + 5.f, height_ - 22.f, 9.f, Palette::accent(), 0.5f);
     renderer_.circleA(pad + 5.f, height_ - 22.f, 3.f, Palette::accent(), 1.f);
-    renderer_.text(pad + 18, height_ - 30, tr(cfg_, "SİSTEM HAZIR", "SYSTEM READY"), Palette::sub(), 11,
+    renderer_.text(pad + 18, height_ - 30, tr(cfg_, "SİSTEM HAZIR", "SYSTEM READY", "SISTEMA LISTO"), Palette::sub(), 11,
                    true, false, true);
 
-    const RECT exitBtn{right - 70, height_ - 38, right, height_ - 10};
+    const Rect exitBtn{right - 70, height_ - 38, right, height_ - 10};
     const bool exitHover = isHovered(exitBtn);
     renderer_.roundRectA(exitBtn.left, exitBtn.top, 70, 28, 14,
                          Palette::red(), exitHover ? 0.24f : 0.10f);
     renderer_.roundRectBorder(exitBtn.left, exitBtn.top, 70, 28, 14,
                               Palette::red(), exitHover ? 0.8f : 0.4f, 1.f);
-    renderer_.text(exitBtn.left + 35, exitBtn.top + 6, tr(cfg_, "ÇIKIŞ", "EXIT"), Palette::red(),
+    renderer_.text(exitBtn.left + 35, exitBtn.top + 6, tr(cfg_, "ÇIKIŞ", "EXIT", "SALIR"), Palette::red(),
                    11, true, true, true);
     addButton(kUiHomeExit, exitBtn.left, exitBtn.top, 70, 28);
-    renderer_.text(right - 270, height_ - 29, tr(cfg_, "AIMHUB  /  BAĞIMSIZ ANTRENMAN", "AIMHUB  /  STANDALONE TRAINER"),
+    renderer_.text(right - 270, height_ - 29, tr(cfg_, "AIMHUB  /  BAĞIMSIZ ANTRENMAN", "AIMHUB  /  STANDALONE TRAINER", "AIMHUB  /  ENTRENADOR INDEPENDIENTE"),
                    Palette::dim(), 10, false, true, true);
 }
 
@@ -1428,25 +1449,25 @@ void App::drawAbout() {
 
     renderer_.text(x + w / 2, y + 30, "HAKKINDA", Palette::text(), 38,
                    true, true, true);
-    renderer_.text(x + w / 2, y + 76, tr(cfg_, "AIMHUB  /  HAFİF AIM ANTRENMANI", "AIMHUB  /  LIGHTWEIGHT AIM WARMUP"),
+    renderer_.text(x + w / 2, y + 76, tr(cfg_, "AIMHUB  /  HAFİF AIM ANTRENMANI", "AIMHUB  /  LIGHTWEIGHT AIM WARMUP", "AIMHUB  /  CALENTAMIENTO AIM LIGERO"),
                    Palette::accent(), 14, true, true, true);
     renderer_.accentLine(x + w / 2 - 120, y + 104, 240,
                          Palette::borderSoft(), 1);
 
     char modeLine[128];
     std::snprintf(modeLine, sizeof(modeLine),
-                  tr(cfg_, "Hedefi merkeze getirip sol tıkla vurursun. %d mod, 5 sekme,", "Center your crosshair on a target and left-click. %d modes, 5 tabs,"),
+                  tr(cfg_, "Hedefi merkeze getirip sol tıkla vurursun. %d mod, 5 sekme,", "Center your crosshair on a target and left-click. %d modes, 5 tabs,", "Centra la mira en un objetivo y haz clic izquierdo. %d modos, 5 pestañas,"),
                   static_cast<int>(ModeID::Count));
     const char* lines[] = {
-        tr(cfg_, "AIMHUB, oyunlardan bağımsız çalışan bir aim antrenman", "AIMHUB is a standalone aim training"),
-        tr(cfg_, "simülasyonudur. Harici oyun süreçlerine müdahale etmez.", "simulation. It does not interfere with external game processes."),
+        tr(cfg_, "AIMHUB, oyunlardan bağımsız çalışan bir aim antrenman", "AIMHUB is a standalone aim training", "AIMHUB es un entrenamiento aim independiente"),
+        tr(cfg_, "simülasyonudur. Harici oyun süreçlerine müdahale etmez.", "simulation. It does not interfere with external game processes.", "de simulación. No interfiere con procesos de juegos externos."),
         "",
-        tr(cfg_, "Raw Input ile fare hareketi kamerayı döndürür.", "Mouse movement controls the camera through Raw Input."),
+        tr(cfg_, "Raw Input ile fare hareketi kamerayı döndürür.", "Mouse movement controls the camera through Raw Input.", "El movimiento del ratón controla la cámara mediante Raw Input."),
         modeLine,
-        tr(cfg_, "Flick, tracking, reaction ve hassasiyet çalışmaları içerir.", "Includes flick, tracking, reaction, and precision drills."),
-        tr(cfg_, "Ayarlar ve kişisel rekorlar yerel INI dosyasında saklanır.", "Settings and personal records are stored in a local INI file."),
+        tr(cfg_, "Flick, tracking, reaction ve hassasiyet çalışmaları içerir.", "Includes flick, tracking, reaction, and precision drills.", "Incluye ejercicios de flick, tracking, reacción y precisión."),
+        tr(cfg_, "Ayarlar ve kişisel rekorlar yerel INI dosyasında saklanır.", "Settings and personal records are stored in a local INI file.", "Los ajustes y récords personales se guardan en un archivo INI local."),
         "",
-        tr(cfg_, "Windows masaüstü  |  C++17  |  Win32 çizici", "Windows desktop  |  C++17  |  Win32 renderer")
+        tr(cfg_, "Windows masaüstü  |  C++17  |  Win32 çizici", "Windows desktop  |  C++17  |  Win32 renderer", "Escritorio Windows  |  C++17  |  renderizador Win32")
     };
     int lineY = y + 130;
     for (const char* line : lines) {
@@ -1459,7 +1480,7 @@ void App::drawAbout() {
     const int btnW = 180;
     const int btnX = x + (w - btnW) / 2;
     const int btnY = y + h - 70;
-    const RECT button{btnX, btnY, btnX + btnW, btnY + 40};
+    const Rect button{btnX, btnY, btnX + btnW, btnY + 40};
     const bool hov = isHovered(button);
     renderer_.card(btnX, btnY, btnW, 40, 10,
                    hov ? Palette::panelHi() : Palette::panel(),
@@ -1496,13 +1517,13 @@ void App::drawMenu() {
                    std::to_string(totalModes) + " DISTINCT DRILLS  /  PICK ONE AND GO",
                    Palette::dim(), 10, true, false, true);
 
-    const RECT backRect{right - 112, headerY, right, headerY + 40};
-    const RECT settingsRect{right - 112 - 10 - 132, headerY,
+    const Rect backRect{right - 112, headerY, right, headerY + 40};
+    const Rect settingsRect{right - 112 - 10 - 132, headerY,
                             right - 112 - 10, headerY + 40};
-    const RECT pillRects[2] = {settingsRect, backRect};
+    const Rect pillRects[2] = {settingsRect, backRect};
     const char* pillLabels[2] = {"SETTINGS", "HOME"};
     for (int i = 0; i < 2; ++i) {
-        const RECT& r = pillRects[i];
+        const Rect& r = pillRects[i];
         const bool hov = isHovered(r);
         const int pw = static_cast<int>(r.right - r.left);
         renderer_.glass(r.left, r.top, pw, 40, 20,
@@ -1558,7 +1579,7 @@ void App::drawMenu() {
         const float hover = modeHover_[index];
         const int rx = pad + 14;
         const int rw = listW - 28;
-        const RECT hit{rx, rowY, rx + rw, rowY + rowH};
+        const Rect hit{rx, rowY, rx + rw, rowY + rowH};
         modeItemRects_[index] = hit;
         const Color mc = kModeAccent[index];
 
@@ -1600,7 +1621,7 @@ void App::drawMenu() {
                        isSel ? white : Color{214, 220, 238}, 16, true, false,
                        true);
         if (rowH >= 40) {
-            renderer_.text(textX, rowY + rowH - 17, tr(cfg_, kModeTags[index], kModeTagsEn[index]),
+            renderer_.text(textX, rowY + rowH - 17, tr(cfg_, kModeTags[index], kModeTagsEn[index], kModeTagsEs[index]),
                            isSel ? mc : Palette::dim(), 10, true, false, true);
         }
 
@@ -1623,7 +1644,7 @@ void App::drawMenu() {
 
     // ---- Sağ: seçili mod ayrıntısı ---------------------------------------
     auto startButton = [&](int x, int y, int w, int h) {
-        const RECT r{x, y, x + w, y + h};
+        const Rect r{x, y, x + w, y + h};
         const bool hov = isHovered(r);
         gradientButton(renderer_, x, y, w, h, hov, modeColor,
                        Renderer::mix(modeColor, Palette::violet(), 0.45f));
@@ -1645,7 +1666,7 @@ void App::drawMenu() {
         const int titleY = contentY + 42;
         renderer_.text(infoX + 26, titleY, modeName(static_cast<ModeID>(selected), cfg_),
                        white, 34, true, false, true);
-        const std::string tag = tr(cfg_, kModeTags[selected], kModeTagsEn[selected]);
+        const std::string tag = tr(cfg_, kModeTags[selected], kModeTagsEn[selected], kModeTagsEs[selected]);
         const int tagW = 28 + static_cast<int>(tag.size()) * 8;
         renderer_.roundRectA(infoX + infoW - 26 - tagW, titleY + 10, tagW, 28, 14,
                              modeColor, 0.14f);
@@ -1695,7 +1716,7 @@ void App::drawMenu() {
         const int descY = ay + ah + 20;
         renderer_.text(infoX + 26, descY, "TRAINING FOCUS", Palette::dim(), 11,
                        true, false, true);
-        const std::string description = tr(cfg_, kModeDescriptions[selected], kModeDescriptionsEn[selected]);
+        const std::string description = tr(cfg_, kModeDescriptions[selected], kModeDescriptionsEn[selected], kModeDescriptionsEs[selected]);
         std::vector<std::string> descLines;
         std::string remaining = description;
         const int maxChars = std::clamp((infoW - 52) / 8, 24, 64);
@@ -1778,14 +1799,14 @@ void App::drawSettings() {
         "Sahne ve arayüz efektleri", "Arayüz dilini seç"};
 
     renderer_.accentLine(pad, 30, 32, Palette::accent(), 3);
-    renderer_.text(pad + 44, 18, tr(cfg_, "AYAR MERKEZİ", "SETTINGS CENTER"), Palette::dim(), 10,
+    renderer_.text(pad + 44, 18, tr(cfg_, "AYAR MERKEZİ", "SETTINGS CENTER", "CENTRO DE AJUSTES"), Palette::dim(), 10,
                    true, false);
-    renderer_.text(pad + 42, 34, tr(cfg_, "AYARLAR", "SETTINGS"), Palette::text(), 30, true, false);
+    renderer_.text(pad + 42, 34, tr(cfg_, "AYARLAR", "SETTINGS", "AJUSTES"), Palette::text(), 30, true, false);
     renderer_.text(pad + 44, 68,
-                   tr(cfg_, "Antrenman deneyimini kendi oyun tarzına göre düzenle.", "Customize your training experience to match your play style."),
+                   tr(cfg_, "Antrenman deneyimini kendi oyun tarzına göre düzenle.", "Customize your training experience to match your play style.", "Personaliza tu experiencia de entrenamiento a tu estilo de juego."),
                    Palette::sub(), 11, false, false);
 
-    const RECT backBtn{width_ - pad - 140, 26, width_ - pad, 66};
+    const Rect backBtn{width_ - pad - 140, 26, width_ - pad, 66};
     const bool backHover = isHovered(backBtn);
     renderer_.card(backBtn.left, backBtn.top, 140, 40, 10,
                    backHover ? Palette::panelHi() : Palette::panel(),
@@ -1806,7 +1827,7 @@ void App::drawSettings() {
 
         renderer_.card(pad, contentY, navW, height_ - contentY - 54, 14,
                        Palette::panel(), Palette::borderSoft(), true);
-        renderer_.text(pad + 16, contentY + 18, tr(cfg_, "KATEGORİLER", "CATEGORIES"),
+        renderer_.text(pad + 16, contentY + 18, tr(cfg_, "KATEGORİLER", "CATEGORIES", "CATEGORÍAS"),
                        Palette::dim(), 10, true, false);
 
         const int navItemY = contentY + 42;
@@ -1814,7 +1835,7 @@ void App::drawSettings() {
         const int navGapY = 8;
         for (int i = 0; i < 6; ++i) {
             const int y = navItemY + i * (navItemH + navGapY);
-            const RECT rect{pad + 10, y, pad + navW - 10, y + navItemH};
+            const Rect rect{pad + 10, y, pad + navW - 10, y + navItemH};
             const bool active = settingsTab_ == i;
             const bool hov = isHovered(rect);
             renderer_.card(rect.left, rect.top, rect.right - rect.left,
@@ -1850,7 +1871,7 @@ void App::drawSettings() {
         renderer_.card(pad + 10, statusY, navW - 20, 92, 9,
                        Renderer::shade(Palette::panel(), 1.12f),
                        Palette::borderSoft(), false);
-        renderer_.text(pad + 22, statusY + 12, tr(cfg_, "AKTİF AYARLAR", "ACTIVE SETTINGS"),
+        renderer_.text(pad + 22, statusY + 12, tr(cfg_, "AKTİF AYARLAR", "ACTIVE SETTINGS", "AJUSTES ACTIVOS"),
                        Palette::dim(), 9, true, false);
         char sensText[32];
         char fovText[24];
@@ -1860,7 +1881,7 @@ void App::drawSettings() {
                            Palette::accent(), 12, true, false);
         renderer_.textMono(pad + 22, statusY + 56, fovText,
                            Palette::text(), 11, true, false);
-        renderer_.text(pad + 22, statusY + 76, tr(cfg_, "Değişiklikler otomatik kaydolur", "Changes are saved automatically"),
+        renderer_.text(pad + 22, statusY + 76, tr(cfg_, "Değişiklikler otomatik kaydolur", "Changes are saved automatically", "Los cambios se guardan automáticamente"),
                        Palette::dim(), 8, false, false);
     } else {
         const int tabY = 92;
@@ -1868,7 +1889,7 @@ void App::drawSettings() {
         const int tabW = std::clamp((width_ - 2 * pad - 50) / 6, 72, 150);
         for (int i = 0; i < 6; ++i) {
             const int tx = pad + i * (tabW + 10);
-            const RECT rect{tx, tabY, tx + tabW, tabY + tabH};
+            const Rect rect{tx, tabY, tx + tabW, tabY + tabH};
             const bool active = settingsTab_ == i;
             const bool hov = isHovered(rect);
             renderer_.card(tx, tabY, tabW, tabH, 10,
@@ -1927,7 +1948,7 @@ void App::drawSettings() {
 
     auto button = [&](int id, int x, int y, int w, int h, const char* label,
                       Color textColor, Color borderColor) {
-        const RECT rect{x, y, x + w, y + h};
+        const Rect rect{x, y, x + w, y + h};
         const bool hov = isHovered(rect);
         renderer_.card(x, y, w, h, 8,
                        hov ? Palette::panelHi() : Palette::panel(),
@@ -1940,36 +1961,36 @@ void App::drawSettings() {
     char buffer[96];
 
     if (settingsTab_ == 0) {
-        sectionTitle(tr(cfg_, "KAMERA VE TUR", "CAMERA & ROUND"), innerX, contentY + 22, leftW);
+        sectionTitle(tr(cfg_, "KAMERA VE TUR", "CAMERA & ROUND", "CÁMARA Y RONDA"), innerX, contentY + 22, leftW);
         std::snprintf(buffer, sizeof(buffer), "%.4f", sensitivity_);
-        slider(kUiSens, innerX, contentY + 50, leftW, tr(cfg_, "SENSİTİVİTE", "SENSITIVITY"), buffer,
+        slider(kUiSens, innerX, contentY + 50, leftW, tr(cfg_, "SENSİTİVİTE", "SENSITIVITY", "SENSIBILIDAD"), buffer,
                std::clamp((sensitivity_ - 0.0005f) / (0.006f - 0.0005f), 0.f, 1.f),
                0.0005f, 0.006f, 0.0001f);
         std::snprintf(buffer, sizeof(buffer), "%.0f DEG", fov_);
         slider(kUiFov, innerX, contentY + 100, leftW, "FOV", buffer,
                (fov_ - 60.f) / 60.f, 60.f, 120.f, 1.f);
         std::snprintf(buffer, sizeof(buffer), "%d SN", cfg_.getInt("duration", 45));
-        slider(kUiDuration, innerX, contentY + 150, leftW, tr(cfg_, "TUR SÜRESİ", "ROUND DURATION"), buffer,
+        slider(kUiDuration, innerX, contentY + 150, leftW, tr(cfg_, "TUR SÜRESİ", "ROUND DURATION", "DURACIÓN DE LA RONDA"), buffer,
                (cfg_.getInt("duration", 45) - 10.f) / 110.f, 10.f, 120.f, 5.f);
         std::snprintf(buffer, sizeof(buffer), "%.1f SN",
                       cfg_.getFloat("countdown", 3.f));
-        slider(kUiCountdown, innerX, contentY + 200, leftW, tr(cfg_, "GERİ SAYIM", "COUNTDOWN"), buffer,
+        slider(kUiCountdown, innerX, contentY + 200, leftW, tr(cfg_, "GERİ SAYIM", "COUNTDOWN", "CUENTA REGRESIVA"), buffer,
                (cfg_.getFloat("countdown", 3.f) - 0.f) / 6.f, 0.f, 6.f, 0.5f);
 
-        sectionTitle(tr(cfg_, "EKSEN AYARLARI", "AXIS SETTINGS"), rightX, contentY + 22, rightW);
+        sectionTitle(tr(cfg_, "EKSEN AYARLARI", "AXIS SETTINGS", "AJUSTES DE EJES"), rightX, contentY + 22, rightW);
         std::snprintf(buffer, sizeof(buffer), "x%.2f",
                       cfg_.getFloat("sens_x", 1.f));
-        slider(kUiSensX, rightX, contentY + 50, rightW, tr(cfg_, "YATAY SENS", "HORIZONTAL SENS"), buffer,
+        slider(kUiSensX, rightX, contentY + 50, rightW, tr(cfg_, "YATAY SENS", "HORIZONTAL SENS", "SENS HORIZONTAL"), buffer,
                (cfg_.getFloat("sens_x", 1.f) - 0.25f) / 2.75f,
                0.25f, 3.f, 0.05f);
         std::snprintf(buffer, sizeof(buffer), "x%.2f",
                       cfg_.getFloat("sens_y", 1.f));
-        slider(kUiSensY, rightX, contentY + 100, rightW, tr(cfg_, "DİKEY SENS", "VERTICAL SENS"), buffer,
+        slider(kUiSensY, rightX, contentY + 100, rightW, tr(cfg_, "DİKEY SENS", "VERTICAL SENS", "SENS VERTICAL"), buffer,
                (cfg_.getFloat("sens_y", 1.f) - 0.25f) / 2.75f,
                0.25f, 3.f, 0.05f);
         const bool invertY = cfg_.getBool("invert_y", false);
         button(kUiInvertY, rightX, contentY + 150, rightW, 34,
-               invertY ? tr(cfg_, "DİKEY EKSEN: TERS", "VERTICAL AXIS: INVERTED") : tr(cfg_, "DİKEY EKSEN: NORMAL", "VERTICAL AXIS: NORMAL"),
+               invertY ? tr(cfg_, "DİKEY EKSEN: TERS", "VERTICAL AXIS: INVERTED", "EJE VERTICAL: INVERTIDO") : tr(cfg_, "DİKEY EKSEN: NORMAL", "VERTICAL AXIS: NORMAL", "EJE VERTICAL: NORMAL"),
                invertY ? Palette::accent() : Palette::sub(),
                invertY ? Palette::accent() : Palette::border());
 
@@ -1978,17 +1999,17 @@ void App::drawSettings() {
         renderer_.card(rightX, infoY, rightW, infoH, 10,
                        Renderer::shade(Palette::panel(), 1.08f),
                        Palette::borderSoft(), false);
-        renderer_.text(rightX + 18, infoY + 16, tr(cfg_, "KAMERA KURALLARI", "CAMERA CONTROLS"),
+        renderer_.text(rightX + 18, infoY + 16, tr(cfg_, "KAMERA KURALLARI", "CAMERA CONTROLS", "CONTROLES DE CÁMARA"),
                        Palette::text(), 14, true, false);
         const int principleCount = infoH >= 140 ? 5 : 2;
         const int lineStep = infoH >= 140 ? 20 : 18;
         for (int i = 0; i < principleCount; ++i) {
-            renderer_.text(rightX + 18, infoY + 44 + i * lineStep, tr(cfg_, kPrinciples[i], kPrinciplesEn[i]),
+            renderer_.text(rightX + 18, infoY + 44 + i * lineStep, tr(cfg_, kPrinciples[i], kPrinciplesEn[i], kPrinciplesEs[i]),
                            Palette::sub(), 12, false, false);
         }
 
         button(kUiReset, innerX, contentY + contentH - 58, 190, 34,
-               tr(cfg_, "VARSAYILANLARA DÖN", "RESTORE DEFAULTS"), Palette::sub(), Palette::border());
+               tr(cfg_, "VARSAYILANLARA DÖN", "RESTORE DEFAULTS", "RESTAURAR VALORES PREDETERMINADOS"), Palette::sub(), Palette::border());
         renderer_.text(innerX + 206, contentY + contentH - 49,
                        "Değişiklikler anında kaydedilir.",
                        Palette::dim(), 11, false, false);
@@ -2000,7 +2021,7 @@ void App::drawSettings() {
                           kModeSlidersPerPage;
         for (int p = 0; p < pages; ++p) {
             const int bx = innerX + innerW - 30 - (pages - p) * 30;
-            const RECT rect{bx, contentY + 14, bx + 26, contentY + 40};
+            const Rect rect{bx, contentY + 14, bx + 26, contentY + 40};
             const bool active = settingsModPage_ == p;
             const bool hov = isHovered(rect);
             renderer_.card(bx, rect.top, 26, 26, 7,
@@ -2037,7 +2058,7 @@ void App::drawSettings() {
         }
 
         button(kUiReset, innerX, contentY + contentH - 58, 190, 34,
-               tr(cfg_, "VARSAYILANLARA DÖN", "RESTORE DEFAULTS"), Palette::sub(), Palette::border());
+               tr(cfg_, "VARSAYILANLARA DÖN", "RESTORE DEFAULTS", "RESTAURAR VALORES PREDETERMINADOS"), Palette::sub(), Palette::border());
         renderer_.text(innerX + 206, contentY + contentH - 49,
                        "PGUP / PGDN veya üstteki sayfa numaraları ile gezin.",
                        Palette::dim(), 11, false, false);
@@ -2049,7 +2070,7 @@ void App::drawSettings() {
         const int swatchStep = leftW < 380 ? 30 : 36;
         for (int i = 0; i < 8; ++i) {
             const int sx = innerX + 52 + i * swatchStep;
-            const RECT swatch{sx, contentY + 46, sx + 26, contentY + 72};
+            const Rect swatch{sx, contentY + 46, sx + 26, contentY + 72};
             const bool hov = isHovered(swatch);
             renderer_.card(sx, contentY + 46, 26, 26, 6, kChColors[i],
                            hov || (currentCross.r == kChColors[i].r &&
@@ -2125,7 +2146,7 @@ void App::drawSettings() {
         }
         renderer_.sphere(innerX + leftW * 0.80f, py, 20.f, kTargetColors[0]);
 
-        sectionTitle(tr(cfg_, "NIŞANGAH KODU", "CROSSHAIR CODE"), rightX, contentY + 22, rightW);
+        sectionTitle(tr(cfg_, "NIŞANGAH KODU", "CROSSHAIR CODE", "CÓDIGO DE MIRA"), rightX, contentY + 22, rightW);
         renderer_.card(rightX, contentY + 48, rightW, 46, 8,
                        Palette::panelHi(), Palette::border(), false);
         renderer_.textMono(rightX + 12, contentY + 61, encodeCrosshair(cfg_),
@@ -2139,41 +2160,41 @@ void App::drawSettings() {
                codeBtnW, 32, "RASTGELE", Palette::sub(), Palette::border());
 
         if (copyFeedback_) {
-            renderer_.text(rightX + rightW, contentY + 146, tr(cfg_, "PANOYA KOPYALANDI", "COPIED TO CLIPBOARD"),
+            renderer_.text(rightX + rightW, contentY + 146, tr(cfg_, "PANOYA KOPYALANDI", "COPIED TO CLIPBOARD", "COPIADO AL PORTAPAPELES"),
                            Palette::accent(), 11, false, true);
         } else if (pasteFeedback_) {
-            renderer_.text(rightX + rightW, contentY + 146, tr(cfg_, "NİŞANGAH YÜKLENDİ", "CROSSHAIR LOADED"),
+            renderer_.text(rightX + rightW, contentY + 146, tr(cfg_, "NİŞANGAH YÜKLENDİ", "CROSSHAIR LOADED", "MIRA CARGADA"),
                            Palette::accent(), 11, false, true);
         } else if (pasteFailed_) {
-            renderer_.text(rightX + rightW, contentY + 146, tr(cfg_, "GEÇERSİZ KOD", "INVALID CODE"),
+            renderer_.text(rightX + rightW, contentY + 146, tr(cfg_, "GEÇERSİZ KOD", "INVALID CODE", "CÓDIGO INVÁLIDO"),
                            Palette::red(), 11, false, true);
         }
         renderer_.text(rightX, contentY + 170,
-                       tr(cfg_, "Kodu kopyalayıp arkadaşına gönder; yapıştırınca", "Copy the code and send it to a friend; when pasted,"),
+                       tr(cfg_, "Kodu kopyalayıp arkadaşına gönder; yapıştırınca", "Copy the code and send it to a friend; when pasted,", "Copia el código y envíalo a un amigo; al pegarlo,"),
                        Palette::dim(), 10, false, false);
         renderer_.text(rightX, contentY + 186,
-                       tr(cfg_, "aynı nişangah otomatik yüklenir.", "the same crosshair is loaded automatically."),
+                       tr(cfg_, "aynı nişangah otomatik yüklenir.", "the same crosshair is loaded automatically.", "la misma mira se carga automáticamente."),
                        Palette::dim(), 10, false, false);
 
-        sectionTitle(tr(cfg_, "VURUŞ SESİ", "HIT SOUND"), rightX, contentY + 224, rightW);
+        sectionTitle(tr(cfg_, "VURUŞ SESİ", "HIT SOUND", "SONIDO DE IMPACTO"), rightX, contentY + 224, rightW);
         const bool hitSound = cfg_.getBool("hit_sound", true);
         button(kUiHitSound, rightX, contentY + 250, rightW, 34,
-               hitSound ? tr(cfg_, "VURUŞ SESİ: AÇIK", "HIT SOUND: ON") : tr(cfg_, "VURUŞ SESİ: KAPALI", "HIT SOUND: OFF"),
+               hitSound ? tr(cfg_, "VURUŞ SESİ: AÇIK", "HIT SOUND: ON", "SONIDO DE IMPACTO: ACTIVADO") : tr(cfg_, "VURUŞ SESİ: KAPALI", "HIT SOUND: OFF", "SONIDO DE IMPACTO: DESACTIVADO"),
                hitSound ? Palette::accent() : Palette::dim(),
                hitSound ? Palette::accent() : Palette::border());
         std::snprintf(buffer, sizeof(buffer), "%d Hz",
                       cfg_.getInt("hit_sound_freq", 880));
-        slider(kUiHitSoundFreq, rightX, contentY + 300, rightW, tr(cfg_, "SES FREKANSI", "SOUND FREQUENCY"),
+        slider(kUiHitSoundFreq, rightX, contentY + 300, rightW, tr(cfg_, "SES FREKANSI", "SOUND FREQUENCY", "FRECUENCIA DE SONIDO"),
                buffer, (cfg_.getInt("hit_sound_freq", 880) - 400.f) / 1200.f,
                400.f, 1600.f, 20.f);
         renderer_.text(rightX, contentY + 356,
-                       tr(cfg_, "Hitmarker ve ses, her başarılı vuruşta tetiklenir.", "Hitmarker and sound trigger on every successful hit."),
+                       tr(cfg_, "Hitmarker ve ses, her başarılı vuruşta tetiklenir.", "Hitmarker and sound trigger on every successful hit.", "El hitmarker y el sonido se activan en cada impacto exitoso."),
                        Palette::dim(), 11, false, false);
 
         button(kUiReset, rightX, contentY + contentH - 58, 190, 34,
-               tr(cfg_, "VARSAYILANLARA DÖN", "RESTORE DEFAULTS"), Palette::sub(), Palette::border());
+               tr(cfg_, "VARSAYILANLARA DÖN", "RESTORE DEFAULTS", "RESTAURAR VALORES PREDETERMINADOS"), Palette::sub(), Palette::border());
     } else if (settingsTab_ == 3) {
-        sectionTitle(tr(cfg_, "HEDEF / DÜNYA RENKLERİ", "TARGET / WORLD COLORS"), innerX, contentY + 22, innerW);
+        sectionTitle(tr(cfg_, "HEDEF / DÜNYA RENKLERİ", "TARGET / WORLD COLORS", "COLORES DE OBJETIVO / MUNDO"), innerX, contentY + 22, innerW);
         const int rowCount = 6;
         const int rowStep = std::clamp((contentH - 96) / rowCount, 44, 60);
         const int labelW = std::min(190, innerW / 4);
@@ -2183,13 +2204,13 @@ void App::drawSettings() {
         for (int row = 0; row < rowCount; ++row) {
             const int rowY = contentY + 50 + row * rowStep;
             const int rowH = rowStep - 6;
-            const RECT rowRect{innerX, rowY, innerX + innerW, rowY + rowH};
+            const Rect rowRect{innerX, rowY, innerX + innerW, rowY + rowH};
             renderer_.card(innerX, rowY, innerW, rowH, 10,
                            isHovered(rowRect) ? Palette::panelHi()
                                               : Renderer::shade(Palette::panel(), 1.08f),
                            Palette::borderSoft(), false);
             renderer_.text(innerX + 14, rowY + rowH / 2 - 6,
-                           kTargetColorNames[row], Palette::sub(), 12, true, false);
+                           tr(cfg_, kTargetColorNames[row], kTargetColorNamesEn[row], kTargetColorNamesEs[row]), Palette::sub(), 12, true, false);
             const Color current = configColor(cfg_, kTargetColorKeys[row],
                                               kTargetColors[row]);
             renderer_.sphere(innerX + labelW + 10, rowY + rowH / 2, 15.f,
@@ -2197,7 +2218,7 @@ void App::drawSettings() {
             for (int i = 0; i < 6; ++i) {
                 const int sx = swatchStart + i * swatchStep;
                 const int sy = rowY + (rowH - 24) / 2;
-                const RECT swatch{sx, sy, sx + 24, sy + 24};
+                const Rect swatch{sx, sy, sx + 24, sy + 24};
                 const bool hov = isHovered(swatch);
                 renderer_.card(sx, sy, 24, 24, 6, kTargetColors[i],
                                hov || (current.r == kTargetColors[i].r &&
@@ -2210,12 +2231,12 @@ void App::drawSettings() {
         }
 
         button(kUiReset, innerX, contentY + contentH - 58, 190, 34,
-               tr(cfg_, "VARSAYILANLARA DÖN", "RESTORE DEFAULTS"), Palette::sub(), Palette::border());
+               tr(cfg_, "VARSAYILANLARA DÖN", "RESTORE DEFAULTS", "RESTAURAR VALORES PREDETERMINADOS"), Palette::sub(), Palette::border());
         renderer_.text(innerX + 206, contentY + contentH - 49,
-                       tr(cfg_, "Renkler anında kaydedilir ve sahneye uygulanır.", "Colors are saved instantly and applied to the scene."),
+                       tr(cfg_, "Renkler anında kaydedilir ve sahneye uygulanır.", "Colors are saved instantly and applied to the scene.", "Los colores se guardan al instante y se aplican a la escena."),
                        Palette::dim(), 11, false, false);
     } else if (settingsTab_ == 4) {
-        sectionTitle(tr(cfg_, "GÖRÜNÜM EFEKTLERİ", "VISUAL EFFECTS"), innerX, contentY + 22, innerW);
+        sectionTitle(tr(cfg_, "GÖRÜNÜM EFEKTLERİ", "VISUAL EFFECTS", "EFECTOS VISUALES"), innerX, contentY + 22, innerW);
         const char* fxLabels[] = {"GRID", "YILDIZLAR", "VIGNETTE",
                                   "SCANLINE", "FPS", "İZ / TRAIL",
                                   "3D PROPLAR"};
@@ -2245,7 +2266,7 @@ void App::drawSettings() {
         std::snprintf(buffer, sizeof(buffer), "x%.2f",
                       cfg_.getFloat("world_brightness", 1.f));
         slider(kUiWorldBrightness, innerX, brightnessY, innerW,
-               tr(cfg_, "DÜNYA PARLAKLIĞI", "WORLD BRIGHTNESS"), buffer,
+               tr(cfg_, "DÜNYA PARLAKLIĞI", "WORLD BRIGHTNESS", "BRILLO DEL MUNDO"), buffer,
                cfg_.getFloat("world_brightness", 1.f) / 2.f, 0.f, 2.f, 0.05f);
 
         const int infoY = brightnessY + 76;
@@ -2261,53 +2282,62 @@ void App::drawSettings() {
         renderer_.textMono(innerX + 18, infoY + 42, fpsText, Palette::accent(),
                            16, true, false);
         renderer_.text(innerX + 160, infoY + 44,
-                       tr(cfg_, "FPS sayacını oyun içi HUD'da göster/gizle.", "Show or hide the FPS counter in the in-game HUD."),
+                       tr(cfg_, "FPS sayacını oyun içi HUD'da göster/gizle.", "Show or hide the FPS counter in the in-game HUD.", "Muestra u oculta el contador de FPS en el HUD del juego."),
                        Palette::dim(), 11, false, false);
 
         button(kUiReset, innerX, contentY + contentH - 58, 190, 34,
-               tr(cfg_, "VARSAYILANLARA DÖN", "RESTORE DEFAULTS"), Palette::sub(), Palette::border());
+               tr(cfg_, "VARSAYILANLARA DÖN", "RESTORE DEFAULTS", "RESTAURAR VALORES PREDETERMINADOS"), Palette::sub(), Palette::border());
     } else {
         const bool english = isEnglish(cfg_);
-        sectionTitle(english ? "INTERFACE LANGUAGE" : "ARAYÜZ DİLİ",
+        const bool spanish = isSpanish(cfg_);
+        const bool turkish = !english && !spanish;
+        sectionTitle(spanish ? "IDIOMA DE LA INTERFAZ" : (english ? "INTERFACE LANGUAGE" : "ARAYÜZ DİLİ"),
                      innerX, contentY + 22, innerW);
         renderer_.text(innerX, contentY + 62,
-                       english ? "Choose the language used by the interface."
-                               : "Arayüz için kullanmak istediğin dili seç.",
+                       spanish ? "Elige el idioma usado por la interfaz."
+                               : (english ? "Choose the language used by the interface."
+                                          : "Arayüz için kullanmak istediğin dili seç."),
                        Palette::sub(), 12, false, false);
         const int optionY = contentY + 112;
-        const int optionW = std::min(260, (innerW - 16) / 2);
+        const int optionW = std::min(200, (innerW - 32) / 3);
         const int optionH = 58;
-        const bool trActive = !english;
-        const bool enActive = english;
+        const int gap = 16;
+        // Turkish
         renderer_.card(innerX, optionY, optionW, optionH, 10,
-                       trActive ? Renderer::shade(Palette::accentDim(), 0.72f)
-                                : Palette::panelHi(),
-                       trActive ? Palette::accent() : Palette::border(), false);
+                       turkish ? Renderer::shade(Palette::accentDim(), 0.72f) : Palette::panelHi(),
+                       turkish ? Palette::accent() : Palette::border(), false);
         renderer_.text(innerX + optionW / 2, optionY + 19, "TÜRKÇE",
-                       trActive ? Palette::accent() : Palette::text(),
-                       15, true, true);
+                       turkish ? Palette::accent() : Palette::text(), 15, true, true);
         addButton(kUiLanguageTurkish, innerX, optionY, optionW, optionH);
-        const int enX = innerX + optionW + 16;
+        // English
+        const int enX = innerX + optionW + gap;
         renderer_.card(enX, optionY, optionW, optionH, 10,
-                       enActive ? Renderer::shade(Palette::accentDim(), 0.72f)
-                                : Palette::panelHi(),
-                       enActive ? Palette::accent() : Palette::border(), false);
+                       english ? Renderer::shade(Palette::accentDim(), 0.72f) : Palette::panelHi(),
+                       english ? Palette::accent() : Palette::border(), false);
         renderer_.text(enX + optionW / 2, optionY + 19, "ENGLISH",
-                       enActive ? Palette::accent() : Palette::text(),
-                       15, true, true);
+                       english ? Palette::accent() : Palette::text(), 15, true, true);
         addButton(kUiLanguageEnglish, enX, optionY, optionW, optionH);
-        renderer_.text(innerX, optionY + 88,
-                       english ? "Selected language: English"
-                               : "Seçili dil: Türkçe",
-                       Palette::accent(), 11, true, false);
+        // Spanish
+        const int esX = enX + optionW + gap;
+        renderer_.card(esX, optionY, optionW, optionH, 10,
+                       spanish ? Renderer::shade(Palette::accentDim(), 0.72f) : Palette::panelHi(),
+                       spanish ? Palette::accent() : Palette::border(), false);
+        renderer_.text(esX + optionW / 2, optionY + 19, "ESPAÑOL",
+                       spanish ? Palette::accent() : Palette::text(), 15, true, true);
+        addButton(kUiLanguageSpanish, esX, optionY, optionW, optionH);
+        const char* selText = turkish ? "Seçili dil: Türkçe"
+                            : (english ? "Selected language: English"
+                                       : "Idioma seleccionado: Español");
+        renderer_.text(innerX, optionY + 88, selText, Palette::accent(), 11, true, false);
         renderer_.text(innerX, optionY + 116,
-                       english ? "Your choice is saved automatically."
-                               : "Dil tercihin otomatik olarak kaydedilir.",
+                       turkish ? "Dil tercihin otomatik olarak kaydedilir."
+                               : (english ? "Your choice is saved automatically."
+                                          : "Tu elección se guarda automáticamente."),
                        Palette::dim(), 10, false, false);
     }
 
     renderer_.text(width_ / 2, height_ - 28,
-                   tr(cfg_, "ESC veya sağ üstteki GERİ ile menüye dön", "Press ESC or BACK at the top right to return to the menu"),
+                   tr(cfg_, "ESC veya sağ üstteki GERİ ile menüye dön", "Press ESC or BACK at the top right to return to the menu", "Pulsa ESC o ATRÁS arriba a la derecha para volver al menú"),
                    Palette::dim(), 11, false, true);
 }
 
@@ -2323,7 +2353,7 @@ void App::drawCountdown() {
 
     renderer_.text(x + w / 2, y + 24, modeName(currentMode_, cfg_), Palette::text(),
                    28, true, true, true);
-    renderer_.text(x + w / 2, y + 60, tr(cfg_, "KAMERA SIFIRLANDI", "CAMERA RESET"),
+    renderer_.text(x + w / 2, y + 60, tr(cfg_, "KAMERA SIFIRLANDI", "CAMERA RESET", "CÁMARA REINICIADA"),
                    Palette::dim(), 11, true, true, true);
 
     const float pulse = 1.f + 0.04f * std::sin(uiTime_ * 3.f);
@@ -2337,7 +2367,7 @@ void App::drawCountdown() {
     renderer_.textMono(x + w / 2, y + 176, buffer, Palette::accent(), 54,
                        true, true);
     renderer_.text(x + w / 2, y + h - 40,
-                   tr(cfg_, "FAREYI HAREKET ETTIR, KAMERA DONER", "MOVE THE MOUSE TO TURN THE CAMERA"),
+                   tr(cfg_, "FAREYI HAREKET ETTIR, KAMERA DONER", "MOVE THE MOUSE TO TURN THE CAMERA", "MUEVE EL RATÓN PARA GIRAR LA CÁMARA"),
                    Palette::sub(), 12, false, true, true);
 }
 
@@ -2470,7 +2500,7 @@ void App::drawHud() {
     renderer_.card(statX, 18, 360, 94, 12, Palette::panel(), Palette::border(), true);
     const int tileW = 108;
     const int tileY = 30;
-    const char* labels[3] = {"SKOR", tr(cfg_, "İSABET", "HITS"), "SERİ"};
+    const char* labels[3] = {"SKOR", tr(cfg_, "İSABET", "HITS", "IMPACTOS"), "SERİ"};
     char values[3][32];
     std::snprintf(values[0], sizeof(values[0]), "%d", stats_.score);
     std::snprintf(values[1], sizeof(values[1]), "%.0f%%", stats_.accuracy());
@@ -2544,10 +2574,10 @@ void App::drawHud() {
         const int px = (width_ - pw) / 2;
         const int py = (height_ - ph) / 2;
         renderer_.card(px, py, pw, ph, 16, Palette::panel(), Palette::accent(), true);
-        renderer_.text(width_ / 2, py + 34, tr(cfg_, "DURAKLATILDI", "PAUSED"), Palette::text(),
+        renderer_.text(width_ / 2, py + 34, tr(cfg_, "DURAKLATILDI", "PAUSED", "PAUSADO"), Palette::text(),
                        34, true, true, true);
         renderer_.accentLine(px + 80, py + 84, pw - 160, Palette::borderSoft(), 1);
-        renderer_.text(width_ / 2, py + 104, walkEnabled() ? tr(cfg_, "DEVAM İÇİN P", "PRESS P TO RESUME") : tr(cfg_, "DEVAM İÇİN SPACE", "PRESS SPACE TO RESUME"), Palette::sub(),
+        renderer_.text(width_ / 2, py + 104, walkEnabled() ? tr(cfg_, "DEVAM İÇİN P", "PRESS P TO RESUME", "PULSA P PARA CONTINUAR") : tr(cfg_, "DEVAM İÇİN SPACE", "PRESS SPACE TO RESUME", "PULSA ESPACIO PARA CONTINUAR"), Palette::sub(),
                        14, false, true, true);
     }
 }
@@ -2573,10 +2603,10 @@ void App::drawResults() {
         renderer_.glow(x + w * 0.5f, y + 82.f, 90.f, Palette::gold(), 0.35f);
         renderer_.roundRectGrad(x + w / 2 - 70, y + 68, 140, 30, 15,
                                 Palette::gold(), Color{255, 140, 66}, true, 1.f);
-        renderer_.text(x + w / 2, y + 74, tr(cfg_, "YENİ REKOR", "NEW RECORD"), Color{40, 22, 4}, 14,
+        renderer_.text(x + w / 2, y + 74, tr(cfg_, "YENİ REKOR", "NEW RECORD", "NUEVO RÉCORD"), Color{40, 22, 4}, 14,
                        true, true, true);
     } else {
-        renderer_.text(x + w / 2, y + 72, tr(cfg_, "TUR TAMAMLANDI", "ROUND COMPLETE"), Palette::dim(), 12,
+        renderer_.text(x + w / 2, y + 72, tr(cfg_, "TUR TAMAMLANDI", "ROUND COMPLETE", "RONDA COMPLETADA"), Palette::dim(), 12,
                        true, true, true);
     }
 
@@ -2605,7 +2635,7 @@ void App::drawResults() {
     std::snprintf(react, sizeof(react), "%dms",
                   static_cast<int>(stats_.avgReaction() * 1000.f));
     std::snprintf(combo, sizeof(combo), "x%d", stats_.bestCombo);
-    const char* labels[4] = {tr(cfg_, "İSABET", "HITS"), tr(cfg_, "DOĞRULUK", "ACCURACY"), tr(cfg_, "REAKSİYON", "REACTION"), tr(cfg_, "EN İYİ SERİ", "BEST STREAK")};
+    const char* labels[4] = {tr(cfg_, "İSABET", "HITS", "IMPACTOS"), tr(cfg_, "DOĞRULUK", "ACCURACY", "PRECISIÓN"), tr(cfg_, "REAKSİYON", "REACTION", "REACCIÓN"), tr(cfg_, "EN İYİ SERİ", "BEST STREAK", "MEJOR RACHA")};
     const char* values[4] = {hits, acc, react, combo};
     const Color colors[4] = {white, Palette::accent(), Palette::blue(),
                              Palette::gold()};
@@ -2625,9 +2655,9 @@ void App::drawResults() {
     char note[64];
     if (stats_.totalActiveTime > 0.f) {
         ratio = std::clamp(stats_.onTargetTime / stats_.totalActiveTime, 0.f, 1.f);
-        std::snprintf(note, sizeof(note), tr(cfg_, "HEDEF ÜZERİNDE  %.0f%%", "%.0f%% ON TARGET"), ratio * 100.f);
+        std::snprintf(note, sizeof(note), tr(cfg_, "HEDEF ÜZERİNDE  %.0f%%", "%.0f%% ON TARGET", "%.0f%% EN EL OBJETIVO"), ratio * 100.f);
     } else {
-        std::snprintf(note, sizeof(note), tr(cfg_, "KAÇAN  %d", "MISSES  %d"), stats_.misses);
+        std::snprintf(note, sizeof(note), tr(cfg_, "KAÇAN  %d", "MISSES  %d", "FALLADOS  %d"), stats_.misses);
     }
     renderer_.bar(gridX, barY, gridW, 8, ratio, Palette::accent());
     renderer_.text(x + w / 2, barY + 18, note, Palette::sub(), 12, true, true,
@@ -2643,7 +2673,7 @@ void App::drawResults() {
     const int btnIds[3] = {kUiRetry, kUiNextMode, kUiResultsMenu};
     for (int i = 0; i < 3; ++i) {
         const int bx = startX + i * (bw + btnGap);
-        const RECT rect{bx, btnY, bx + bw, btnY + 48};
+        const Rect rect{bx, btnY, bx + bw, btnY + 48};
         const bool hov = isHovered(rect);
         if (i == 0) {
             gradientButton(renderer_, bx, btnY, bw, 48, hov, Palette::accent(),
@@ -2660,7 +2690,7 @@ void App::drawResults() {
         }
         addButton(btnIds[i], bx, btnY, bw, 48);
     }
-    renderer_.text(x + w / 2, y + h - 26, tr(cfg_, "R / 1-0 ile de devam edebilirsin", "You can also continue with R / 1-0"),
+    renderer_.text(x + w / 2, y + h - 26, tr(cfg_, "R / 1-0 ile de devam edebilirsin", "You can also continue with R / 1-0", "También puedes continuar con R / 1-0"),
                    Palette::dim(), 12, false, true, true);
 }
 

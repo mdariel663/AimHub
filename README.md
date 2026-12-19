@@ -1,78 +1,40 @@
-# \# 🎯 AimHub 3D
+# AimHub (Linux port)
 
-# 
+AimHub is a standalone 3D aim training suite. This repository contains the
+cross-platform port with a native Linux (X11) backend.
 
-# \*\*AimHub 3D\*\* is a lightweight 3D aim training application designed for gamers who want to improve their aim without downloading massive applications or dealing with laggy browser-based aim trainers.
+## Build (Linux)
 
-# 
+Requirements: cmake, g++, and the development packages for cairo, fontconfig,
+freetype2, x11, xrandr and xi.
 
-# Don't want to waste \*\*13 GB\*\* on an aim trainer? Tired of browser-based aim trainers that make Google Chrome lag? Then AimHub 3D might be the perfect choice for you!
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build
+```
 
-# 
+The binary is `build/aimhub`.
 
-# AimHub is built to provide a smooth, customizable, and accessible aim training experience without unnecessary bloat.
+## Run
 
-# 
+```sh
+./build/aimhub
+```
 
-# \## ✨ Features
+Configuration is stored in `aimhub.ini` (created on first run). Set
+`language` to `tr`, `en` or `es`.
 
-# 
+## Packaging (.deb)
 
-# \- 🎯 Multiple aim training modes
+```sh
+dpkg-deb --build packaging/deb packaging/aimhub_1.0.0_amd64.deb
+# install with root privileges:
+dpkg -i packaging/aimhub_1.0.0_amd64.deb
+```
 
-# \- 🌍 3D training environment
+## Notes
 
-# \- ⚡ Reflex and reaction training
-
-# \- 🎮 Tracking and flick training
-
-# \- 🎨 Customizable crosshair
-
-# \- ⚙️ Adjustable sensitivity and FOV
-
-# \- 📊 Personal best scores
-
-# \- 🌐 Turkish and English language support
-
-# \- 🖥️ Customizable visual settings
-
-# 
-
-# \## 🤖 Development
-
-# 
-
-# AimHub 3D was developed with the assistance of \*\*ChatGPT and Claude\*\*.
-
-# 
-
-# AI-assisted development helped bring ideas to life, improve the code, and build the features of this project.
-
-# 
-
-# \## ❤️ Support the Project
-
-# 
-
-# If you like AimHub 3D, please consider giving this repository a \*\*⭐ STAR\*\*!
-
-# 
-
-# Every star helps the project gain visibility and motivates further development.
-
-# 
-
-# Feel free to report bugs, suggest new features, and contribute to the project.
-
-# 
-
-# \*\*Thanks for checking out AimHub 3D!\*\*
-
-# 
-
-# \---
-
-# 
-
-# \*Made with ❤️ and AI assistance.\*
-
+- Raw mouse motion uses XInput2 when available; otherwise it falls back to
+  relative motion from `MotionNotify`.
+- The window runs under XWayland on Wayland compositors.

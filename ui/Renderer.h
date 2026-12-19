@@ -1,25 +1,34 @@
 #pragma once
 
-#include <windows.h>
-#include <d2d1.h>
-#include <dwrite.h>
+#include "Platform.h"
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <tuple>
 #include <vector>
 
 struct Color {
-    unsigned char r = 255;
-    unsigned char g = 255;
-    unsigned char b = 255;
+    float r = 1.0f;
+    float g = 1.0f;
+    float b = 1.0f;
+    float a = 1.0f;
+
+    Color() = default;
+    Color(float r_, float g_, float b_, float a_ = 1.0f) : r(r_), g(g_), b(b_), a(a_) {}
+    Color(unsigned char r_, unsigned char g_, unsigned char b_, unsigned char a_ = 255)
+        : r(r_ / 255.0f), g(g_ / 255.0f), b(b_ / 255.0f), a(a_ / 255.0f) {}
+    Color(int r_, int g_, int b_, int a_ = 255)
+        : r(r_ / 255.0f), g(g_ / 255.0f), b(b_ / 255.0f), a(a_ / 255.0f) {}
 };
 
-// Direct2D + DirectWrite cizim katmani (ekran karti hizlandirmali).
+enum class TextAlign { Left, Center, Right };
+
+// Cross-platform rendering layer (Direct2D on Windows, Cairo on Linux).
 class Renderer {
 public:
-    Renderer(HWND hwnd, int width, int height);
+    Renderer(const PlatformWindow& window, int width, int height);
     ~Renderer();
 
     Renderer(const Renderer&) = delete;
@@ -29,91 +38,83 @@ public:
     void begin();
     void end();
 
-    void clear(Color color);
-    void fillRect(int x, int y, int w, int h, Color color);
-    void rect(int x, int y, int w, int h, Color color, int thickness = 1);
-    void line(int x1, int y1, int x2, int y2, Color color, int thickness = 1);
-    void circle(float cx, float cy, float r, Color fill, Color outline, int outlineWidth = 1);
-    void ring(float cx, float cy, float r, Color color, int width = 1);
-    void target(float cx, float cy, float r, Color color, bool highlighted = false);
-    void sphere(float cx, float cy, float r, Color color, bool highlighted = false);
-    void bar(int x, int y, int w, int h, float fraction, Color color);
-    void panel(int x, int y, int w, int h, Color fill, Color border);
-    void card(int x, int y, int w, int h, int radius, Color fill,
-              Color border, bool shadow = true);
-    void accentLine(int x, int y, int w, Color color, int thickness = 2);
-    void chip(int x, int y, int w, int h, const std::string& label,
-              Color text, Color fill, Color border);
-    void text(int x, int y, const std::string& value, Color color,
-              int size = 16, bool bold = false, bool center = false,
-              bool display = false, bool italic = false);
-    void textMono(int x, int y, const std::string& value, Color color,
-                  int size = 16, bool bold = false, bool center = false);
-    void crosshair(float x, float y, Color color, int gap, int len, int thickness);
+    void clear(const Color& color);
+    void fillRect(int x, int y, int w, int h, const Color& color);
+    void fillRect(const Rect& rect, const Color& color);
+    void drawRect(const Rect& rect, const Color& color, float thickness = 1.0f);
+    void rect(int x, int y, int w, int h, const Color& color, int thickness = 1);
+    void drawLine(float x1, float y1, float x2, float y2, const Color& color, float thickness = 1.0f);
+    void line(float x1, float y1, float x2, float y2, const Color& color, float thickness = 1.0f);
+    void drawCircle(float cx, float cy, float radius, const Color& color, float thickness = 1.0f, bool filled = false);
+    void circle(float cx, float cy, float r, const Color& fill, const Color& outline, int outlineWidth = 0);
 
-    // --- Modern katman: kenar yumuşatmalı, yarı saydam, gradyanlı çizimler ---
-    void polygon(const D2D1_POINT_2F* points, int count, Color color);
-    // alpha: 0 (görünmez) .. 1 (opak)
-    void fillRectA(int x, int y, int w, int h, Color color, float alpha);
-    void roundRectA(int x, int y, int w, int h, int radius, Color color,
-                    float alpha);
-    // Dikey (horizontal=false) veya yatay gradyanlı yuvarlak dikdörtgen.
-    void roundRectGrad(int x, int y, int w, int h, int radius, Color a,
-                       Color b, bool horizontal, float alpha = 1.f);
-    void roundRectBorder(int x, int y, int w, int h, int radius, Color color,
-                         float alpha, float thickness = 1.f);
-    // Yumuşak radyal parlama (merkezde alpha, kenarda 0).
-    void glow(float cx, float cy, float r, Color color, float alpha);
-    void circleA(float cx, float cy, float r, Color color, float alpha);
-    void ringA(float cx, float cy, float r, Color color, float alpha,
-               float width = 1.f);
-    void lineA(float x1, float y1, float x2, float y2, Color color,
-               float alpha, float width = 1.f);
-    // Arka plan önbelleği: pahalı gradyan/parlama katmanı bir kez çizilir,
-    // sonraki karelerde tek BitBlt ile kopyalanır. true dönerse önbellekten
-    // kopyalandı (çizim gerekmez); false dönerse çizim önbelleğe yapılır ve
-    // endBackdrop() ile bitirilmelidir.
+    // Modern layer: rounded rects, gradients, glow, alpha
+    void polygon(const Point2F* points, int count, const Color& color);
+    void fillRectA(int x, int y, int w, int h, const Color& color, float alpha);
+    void roundRectA(int x, int y, int w, int h, int radius, const Color& color, float alpha);
+    void roundRectGrad(int x, int y, int w, int h, int radius, const Color& a, const Color& b, bool horizontal, float alpha = 1.0f);
+    void roundRectBorder(int x, int y, int w, int h, int radius, const Color& color, float alpha, float thickness = 1.0f);
+    void glow(float cx, float cy, float r, const Color& color, float alpha);
+    void circleA(float cx, float cy, float r, const Color& color, float alpha);
+    void ringA(float cx, float cy, float r, const Color& color, float alpha, float width = 1.0f);
+    void lineA(float x1, float y1, float x2, float y2, const Color& color, float alpha, float width = 1.0f);
+
+    // Additional API matching original D2D renderer
+    void panel(int x, int y, int w, int h, const Color& fill, const Color& border);
+    void card(int x, int y, int w, int h, int radius, const Color& fill, const Color& border, bool shadow);
+    void accentLine(int x, int y, int w, const Color& color, int thickness);
+    void chip(int x, int y, int w, int h, const std::string& label,
+              const Color& labelColor, const Color& fill, const Color& border);
+    void bar(int x, int y, int w, int h, float fraction, const Color& color);
+    void sphere(float cx, float cy, float r, const Color& color, bool highlighted = false);
+    void target(float cx, float cy, float r, const Color& color, bool highlighted);
+    void glass(int x, int y, int w, int h, int radius, const Color& tint,
+               float fillAlpha, float borderAlpha, bool shadow);
+
+    // Backdrop cache
     bool beginBackdrop(int key);
     void endBackdrop();
-    // Gerçek AimHub logosu (şeffaf hedef sembolü, exe içine gömülü).
-    void logo(int x, int y, int size);
-    // Cam panel: yarı saydam dolgu + ince parlak kenar + yumuşak gölge.
-    void glass(int x, int y, int w, int h, int radius, Color tint,
-               float fillAlpha, float borderAlpha, bool shadow = true);
 
-    static Color shade(Color color, float factor);
-    static Color mix(Color a, Color b, float t);
-
-private:
-    void initText();
-    void createTarget();
-    void releaseTarget();
-    IDWriteTextFormat* getFormat(int size, bool bold, bool mono, bool display,
-                                 bool italic, bool center);
-    void drawText(int x, int y, const std::string& value, Color color,
+    // Text rendering
+    void drawText(int x, int y, const std::string& value, const Color& color,
                   int size, bool bold, bool center, bool mono,
                   bool display, bool italic);
-    ID2D1SolidColorBrush* solid(Color color, float alpha = 1.f);
-    ID2D1RadialGradientBrush* radial(std::uint64_t key,
-                                     const D2D1_GRADIENT_STOP* stops, UINT count);
-    void fillShape(int x, int y, int w, int h, int radius, ID2D1Brush* brush);
+    void text(int x, int y, const std::string& value, const Color& color,
+              int size, bool bold, bool center = false, bool display = false, bool italic = false);
+    void textMono(int x, int y, const std::string& value, const Color& color,
+                  int size, bool bold, bool center);
+    void measureText(const char* text, const char* fontFamily, float fontSize,
+                     bool bold, bool italic, float* outWidth, float* outHeight);
 
-    HWND hwnd_ = nullptr;
-    int width_ = 0;
-    int height_ = 0;
-    ID2D1Factory* factory_ = nullptr;
-    ID2D1HwndRenderTarget* window_ = nullptr;
-    ID2D1RenderTarget* rt_ = nullptr;              // o anki cizim hedefi
-    ID2D1BitmapRenderTarget* cache_ = nullptr;     // arka plan onbellegi
-    ID2D1SolidColorBrush* solid_ = nullptr;
-    ID2D1Bitmap* logo_ = nullptr;
-    std::map<std::uint64_t, ID2D1RadialGradientBrush*> radials_;
-    std::map<std::uint64_t, ID2D1LinearGradientBrush*> linears_;
-    int cacheKey_ = -1;
-    bool capturing_ = false;
-    IDWriteFactory* dwrite_ = nullptr;
-    IDWriteFontCollection* fontCollection_ = nullptr;
-    IDWriteFontFileLoader* fileLoader_ = nullptr;
-    IDWriteFontCollectionLoader* collectionLoader_ = nullptr;
-    std::map<std::tuple<int, bool, bool, bool, bool, bool>, IDWriteTextFormat*> formats_;
+    // Crosshair
+    void crosshair(float x, float y, const Color& color, int gap, int len, int thickness);
+
+    // Images
+    void drawImage(float x, float y, float w, float h, const void* pixels, int stride, int srcW, int srcH);
+    void drawLogo(float x, float y, float size);
+    void logo(int x, int y, int size);
+
+    // Clipping & transform stack
+    void pushClip(const Rect& rect);
+    void popClip();
+    void save();
+    void restore();
+    void translate(float dx, float dy);
+    void scale(float sx, float sy);
+    void rotate(float angle);
+
+    int width() const;
+    int height() const;
+    float dpiScale() const;
+
+    // Color helpers
+    static Color shade(const Color& color, float factor);
+    static Color mix(const Color& a, const Color& b, float t);
+
+    // ring (int width)
+    void ring(float cx, float cy, float r, const Color& color, int width = 1);
+
+private:
+    class Impl;
+    std::unique_ptr<Impl> pImpl;
 };

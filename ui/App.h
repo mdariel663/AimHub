@@ -6,7 +6,7 @@
 #include "Renderer.h"
 #include "Stats.h"
 
-#include <windows.h>
+#include "Platform.h"
 
 #include <memory>
 #include <random>
@@ -22,14 +22,14 @@ struct Vec2 {
 
 struct UiElement {
     int id = 0;
-    int kind = 0;  // 0 = düğme, 1 = kaydırıcı
-    RECT rect{};
+    int kind = 0;  // 0 = button, 1 = slider
+    Rect rect{};
     float min = 0.f;
     float max = 1.f;
     float step = 1.f;
 };
 
-// Kısa ömürlü görsel efekt (vuruş kıvılcımı, halka, uçan skor yazısı).
+// Short-lived visual effect (hit spark, ring, flying score text).
 struct Fx {
     enum Kind { Spark, Ring, Text };
     Kind kind = Spark;
@@ -42,7 +42,7 @@ struct Fx {
 
 class App {
 public:
-    App(HWND hwnd, int width, int height);
+    App(const PlatformWindow& window, int width, int height);
     ~App();
 
     void resize(int width, int height);
@@ -77,7 +77,7 @@ private:
     void applySlider(int id, float value);
     void applyColor(int id);
     void resetSettings();
-    bool isHovered(const RECT& rect) const;
+    bool isHovered(const Rect& rect) const;
 
     void drawWorld();
     void drawBackdrop();
@@ -93,7 +93,7 @@ private:
     void updateFx(float dt);
     void drawFx();
 
-    HWND hwnd_ = nullptr;
+    PlatformWindow window_;
     int width_ = 0;
     int height_ = 0;
     Config cfg_;
@@ -104,9 +104,9 @@ private:
     Camera camera_;
     Player player_;
     ModeID currentMode_ = ModeID::Gridshot;
-    ModeID selectedMode_ = ModeID::Gridshot;  // Oyna ekranındaki önizleme seçimi
+    ModeID selectedMode_ = ModeID::Gridshot;  // Preview selection on Play screen
     AppState state_ = AppState::Home;
-    int settingsTab_ = 0;  // 0 Aim, 1 Modlar, 2 Nişangah, 3 Renkler, 4 Görünüm
+    int settingsTab_ = 0;  // 0 Aim, 1 Modes, 2 Range, 3 Colors, 4 View
     int settingsModPage_ = 0;
     int menuPage_ = 0;
     std::vector<Fx> fx_;
@@ -114,9 +114,9 @@ private:
     float fps_ = 0.f;
 
     float homeHover_[3] = {0.f, 0.f, 0.f};
-    RECT homeItemRects_[3]{};
+    Rect homeItemRects_[3]{};
     float modeHover_[20] = {};
-    RECT modeItemRects_[20]{};
+    Rect modeItemRects_[20]{};
 
     Vec2 mouse_{0.f, 0.f};
     std::vector<UiElement> elements_;
@@ -139,7 +139,7 @@ private:
     float hitFlash_ = 0.f;
     float missFlash_ = 0.f;
     float uiTime_ = 0.f;
-    RECT savedWindowRect_{};
+    Rect savedWindowRect_{};
 
     const std::string configPath_ = "aimhub.ini";
 };

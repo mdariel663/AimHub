@@ -1172,7 +1172,7 @@ const char* modeName(ModeID id) {
 }
 
 const char* modeName(ModeID id, const Config& cfg) {
-    if (!isEnglish(cfg)) return modeName(id);
+    if (!isEnglish(cfg) && !isSpanish(cfg)) return modeName(id);
     switch (id) {
         case ModeID::Hunter: return "HUNTER";
         case ModeID::Approach: return "APPROACH";
@@ -1191,30 +1191,30 @@ const char* modeDescription(ModeID id) {
 const char* modeDescription(ModeID id, const Config& cfg) {
     switch (id) {
         case ModeID::Gridshot:
-            return tr(cfg, "Duvar uzerindeki 3 hedef arasinda hizli flick.", "Three targets on a wall. Practice quick flicks.");
+            return tr(cfg, "Duvar uzerindeki 3 hedef arasinda hizli flick.", "Three targets on a wall. Practice quick flicks.", "Tres objetivos en una pared. Practica flicks rápidos.");
         case ModeID::Spotshot:
-            return tr(cfg, "Belirip kaybolan tek hedef. Saf reaksiyon.", "A single target appears and disappears. Pure reaction.");
+            return tr(cfg, "Belirip kaybolan tek hedef. Saf reaksiyon.", "A single target appears and disappears. Pure reaction.", "Un solo objetivo aparece y desaparece. Reacción pura.");
         case ModeID::Tracking:
-            return tr(cfg, "3 eksende kayan hedefi sol tusla takip et.", "Track a target moving on three axes. Hold left click.");
+            return tr(cfg, "3 eksende kayan hedefi sol tusla takip et.", "Track a target moving on three axes. Hold left click.", "Sigue un objetivo que se mueve en tres ejes. Mantén clic izquierdo.");
         case ModeID::Strafing:
-            return tr(cfg, "Yatay seken hedefler. Takip + flick.", "Horizontally bouncing targets. Tracking + flicks.");
+            return tr(cfg, "Yatay seken hedefler. Takip + flick.", "Horizontally bouncing targets. Tracking + flicks.", "Objetivos que rebotan horizontalmente. Tracking + flicks.");
         case ModeID::Precision:
-            return tr(cfg, "Uzak ve kucuk hedefler. Mikro hassasiyet.", "Small, distant targets. Micro precision.");
+            return tr(cfg, "Uzak ve kucuk hedefler. Mikro hassasiyet.", "Small, distant targets. Micro precision.", "Objetivos pequeños y lejanos. Micro precisión.");
         case ModeID::Switch:
-            return tr(cfg, "Birincil -> ikincil renk sirayla vur. Hedef degistirme.", "Hit primary and secondary targets in order. Switch targets.");
+            return tr(cfg, "Birincil -> ikincil renk sirayla vur. Hedef degistirme.", "Hit primary and secondary targets in order. Switch targets.", "Golpea objetivos primarios y secundarios en orden. Cambia de objetivo.");
         case ModeID::Flick:
-            return tr(cfg, "Kamera merkezine gore rastgele acilarda hedefler.", "Targets appear at random angles around the camera.");
+            return tr(cfg, "Kamera merkezine gore rastgele acilarda hedefler.", "Targets appear at random angles around the camera.", "Los objetivos aparecen en ángulos aleatorios alrededor de la cámara.");
         case ModeID::Reflex:
-            return tr(cfg, "Kisa omurlu coklu hedef. Ne kadar hizli vurursan o kadar bonus.", "Multiple short-lived targets. Faster hits earn more bonus.");
+            return tr(cfg, "Kisa omurlu coklu hedef. Ne kadar hizli vurursan o kadar bonus.", "Multiple short-lived targets. Faster hits earn more bonus.", "Múltiples objetivos de corta vida. Los impactos más rápidos dan más bonus.");
         case ModeID::Evolve:
-            return tr(cfg, "Her isabetle kuculup hizlanir. Kacirinca sifirlanir.", "Shrinks and speeds up with each hit. A miss resets it.");
+            return tr(cfg, "Her isabetle kuculup hizlanir. Kacirinca sifirlanir.", "Shrinks and speeds up with each hit. A miss resets it.", "Se encoge y acelera con cada impacto. Un fallo lo reinicia.");
         case ModeID::Orbit:
-            return tr(cfg, "Etrafinda donen hedefi yakalamak icin kamerayi cevir.", "Turn the camera to catch the target orbiting around you.");
-        case ModeID::Hunter: return tr(cfg, "Arenada yuru; her yondeki hedefleri bul ve vur.", "Move through the arena; find and hit targets in every direction.");
-        case ModeID::Approach: return tr(cfg, "Hedefler sadece yakindan vurulur. Ilerle ve ates et.", "Targets can only be hit up close. Move forward and fire.");
-        case ModeID::Chase: return tr(cfg, "Pesindeki hedefleri sana degmeden durdur.", "Stop the targets chasing you before they reach you.");
-        case ModeID::Cover: return tr(cfg, "Sutunlarin arkasina saklanan hedefleri yandan yakala.", "Catch targets hiding behind pillars from the side.");
-        case ModeID::Zone: return tr(cfg, "Halkanin icine girip vur; her 3 isabette yeri degisir.", "Enter the ring and shoot; it moves after every 3 hits.");
+            return tr(cfg, "Etrafinda donen hedefi yakalamak icin kamerayi cevir.", "Turn the camera to catch the target orbiting around you.", "Gira la cámara para atrapar el objetivo que orbita a tu alrededor.");
+        case ModeID::Hunter: return tr(cfg, "Arenada yuru; her yondeki hedefleri bul ve vur.", "Move through the arena; find and hit targets in every direction.", "Muévete por la arena; encuentra y golpea objetivos en todas las direcciones.");
+        case ModeID::Approach: return tr(cfg, "Hedefler sadece yakindan vurulur. Ilerle ve ates et.", "Targets can only be hit up close. Move forward and fire.", "Los objetivos solo se pueden golpear de cerca. Avanza y dispara.");
+        case ModeID::Chase: return tr(cfg, "Pesindeki hedefleri sana degmeden durdur.", "Stop the targets chasing you before they reach you.", "Detén los objetivos que te persiguen antes de que te alcancen.");
+        case ModeID::Cover: return tr(cfg, "Sutunlarin arkasina saklanan hedefleri yandan yakala.", "Catch targets hiding behind pillars from the side.", "Atrapa objetivos ocultos detrás de pilares desde el lado.");
+        case ModeID::Zone: return tr(cfg, "Halkanin icine girip vur; her 3 isabette yeri degisir.", "Enter the ring and shoot; it moves after every 3 hits.", "Entra en el anillo y dispara; se mueve cada 3 impactos.");
         default:
             return "";
     }

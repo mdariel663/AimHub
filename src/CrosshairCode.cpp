@@ -69,9 +69,9 @@ unsigned char checksum(const unsigned char* data) {
 std::string encodeCrosshair(const Config& config) {
     const Color color = ColorUtil::parse(config.getString("crosshair_color", "0,255,170"));
     unsigned char bytes[8]{};
-    bytes[0] = color.r;
-    bytes[1] = color.g;
-    bytes[2] = color.b;
+    bytes[0] = static_cast<unsigned char>(color.r * 255.f + 0.5f);
+    bytes[1] = static_cast<unsigned char>(color.g * 255.f + 0.5f);
+    bytes[2] = static_cast<unsigned char>(color.b * 255.f + 0.5f);
     bytes[3] = static_cast<unsigned char>(std::clamp(config.getInt("crosshair_gap", 6), 0, 255));
     bytes[4] = static_cast<unsigned char>(std::clamp(config.getInt("crosshair_len", 10), 0, 255));
     bytes[5] = static_cast<unsigned char>(std::clamp(config.getInt("crosshair_thickness", 2), 0, 255));

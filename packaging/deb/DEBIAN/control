@@ -1,0 +1,8 @@
+Package: aimhub
+Version: 1.0.0
+Section: games
+Priority: optional
+Architecture: amd64
+Maintainer: AimHub team
+Description: AimHub - 3D aim training suite (Linux port)
+ Standalone aim trainer with multiple drills and settings.

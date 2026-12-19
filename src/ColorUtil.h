@@ -22,7 +22,10 @@ inline Color parse(const std::string& value, Color fallback = Color{255, 255, 25
 
 inline std::string toString(Color color) {
     char buffer[32];
-    std::snprintf(buffer, sizeof(buffer), "%d,%d,%d", color.r, color.g, color.b);
+    std::snprintf(buffer, sizeof(buffer), "%d,%d,%d",
+                  static_cast<int>(color.r * 255.f + 0.5f),
+                  static_cast<int>(color.g * 255.f + 0.5f),
+                  static_cast<int>(color.b * 255.f + 0.5f));
     return buffer;
 }
 

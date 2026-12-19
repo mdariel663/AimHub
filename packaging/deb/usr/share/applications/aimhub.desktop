@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=AimHub
+Comment=3D Aim Training Suite
+Exec=/usr/bin/aimhub
+Icon=aimhub
+Type=Application
+Categories=Game;
