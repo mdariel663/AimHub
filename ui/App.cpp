@@ -72,22 +72,22 @@ constexpr int kUiNextMode = 501;
 constexpr int kUiResultsMenu = 502;
 
 const char* kModeTags[] = {
-    "FLICK + GRID", "REACTION", "TRACKING", "STRAFE TRACK",
-    "MICRO PRECISION", "TARGET SWITCH", "ANGLE FLICK",
+    "FLICK + CUADRÍCULA", "REACTION", "TRACKING", "STRAFE TRACK",
+    "MICRO PRECISIÓN", "TARGET SWITCH", "ANGLE FLICK",
     "QUICK ACQUIRE", "RAMPING DIFFICULTY", "360 CAMERA",
     "YÜRÜ + BUL", "YAKIN MESAFE", "KAÇ + VUR", "AÇI ALMA", "POZİSYON",
 };
 
 const char* kModeTagsEn[] = {
-    "FLICK + GRID", "REACTION", "TRACKING", "STRAFE TRACK",
-    "MICRO PRECISION", "TARGET SWITCH", "ANGLE FLICK",
+    "FLICK + CUADRÍCULA", "REACTION", "TRACKING", "STRAFE TRACK",
+    "MICRO PRECISIÓN", "TARGET SWITCH", "ANGLE FLICK",
     "QUICK ACQUIRE", "RAMPING DIFFICULTY", "360 CAMERA",
     "MOVE + FIND", "CLOSE RANGE", "DODGE + SHOOT", "TAKE ANGLES", "POSITIONING",
 };
 
 const char* kModeTagsEs[] = {
-    "FLICK + GRID", "REACCIÓN", "TRACKING", "STRAFE TRACK",
-    "MICRO PRECISION", "CAMBIO DE OBJETIVO", "FLICK ANGULAR",
+    "FLICK + CUADRÍCULA", "REACCIÓN", "SEGUIMIENTO", "SEGUIMIENTO LATERAL",
+    "MICRO PRECISIÓN", "CAMBIO DE OBJETIVO", "FLICK ANGULAR",
     "ADQUISICIÓN RÁPIDA", "DIFICULTAD PROGRESIVA", "CÁMARA 360",
     "MOVER + BUSCAR", "CORTO ALCANCE", "ESQUIVAR + DISPARAR", "ÁNGULOS", "POSICIONAMIENTO",
 };
@@ -169,8 +169,8 @@ const char* kPrinciplesEn[] = {
 };
 
 const char* kPrinciplesEs[] = {
-    "RATÓN DERECHA -> OBJETIVOS IZQUIERDA", "RATÓN IZQUIERDA -> OBJETIVOS DERECHA",
-    "RATÓN ABAJO -> OBJETIVOS ARRIBA", "MIRA SIEMPRE CENTRADA", "CLIC IZQUIERDO -> DISPARAR"
+    "RATÓN A LA DERECHA → OBJETIVOS A LA IZQUIERDA", "RATÓN A LA IZQUIERDA → OBJETIVOS A LA DERECHA",
+    "RATÓN ABAJO → OBJETIVOS ARRIBA", "MIRA SIEMPRE CENTRADA", "CLIC IZQUIERDO -> DISPARAR"
 };
 
 
@@ -191,7 +191,7 @@ const char* kTargetColorNamesEn[] = {
 
 const char* kTargetColorNamesEs[] = {
     "OBJETIVO PRINCIPAL", "OBJETIVO SECUNDARIO", "OBJETIVO DE PRECISIÓN", "OBJETIVO DE SEGUIMIENTO",
-    "IMPACTO", "MUNDO / GRID"
+    "IMPACTO", "MUNDO / CUADRÍCULA"
 };
 
 const Color kChColors[] = {
@@ -1459,15 +1459,15 @@ void App::drawAbout() {
                   tr(cfg_, "Hedefi merkeze getirip sol tıkla vurursun. %d mod, 5 sekme,", "Center your crosshair on a target and left-click. %d modes, 5 tabs,", "Centra la mira en un objetivo y haz clic izquierdo. %d modos, 5 pestañas,"),
                   static_cast<int>(ModeID::Count));
     const char* lines[] = {
-        tr(cfg_, "AIMHUB, oyunlardan bağımsız çalışan bir aim antrenman", "AIMHUB is a standalone aim training", "AIMHUB es un entrenamiento aim independiente"),
-        tr(cfg_, "simülasyonudur. Harici oyun süreçlerine müdahale etmez.", "simulation. It does not interfere with external game processes.", "de simulación. No interfiere con procesos de juegos externos."),
+        tr(cfg_, "AIMHUB, oyunlardan bağımsız çalışan bir aim antrenman", "AIMHUB is a standalone aim training", "AIMHUB es un simulador de entrenamiento de puntería independiente"),
+        tr(cfg_, "simülasyonudur. Harici oyun süreçlerine müdahale etmez.", "simulation. It does not interfere with external game processes.", "No interfiere con procesos de juegos externos."),
         "",
         tr(cfg_, "Raw Input ile fare hareketi kamerayı döndürür.", "Mouse movement controls the camera through Raw Input.", "El movimiento del ratón controla la cámara mediante Raw Input."),
         modeLine,
         tr(cfg_, "Flick, tracking, reaction ve hassasiyet çalışmaları içerir.", "Includes flick, tracking, reaction, and precision drills.", "Incluye ejercicios de flick, tracking, reacción y precisión."),
         tr(cfg_, "Ayarlar ve kişisel rekorlar yerel INI dosyasında saklanır.", "Settings and personal records are stored in a local INI file.", "Los ajustes y récords personales se guardan en un archivo INI local."),
         "",
-        tr(cfg_, "Windows masaüstü  |  C++17  |  Win32 çizici", "Windows desktop  |  C++17  |  Win32 renderer", "Escritorio Windows  |  C++17  |  renderizador Win32")
+        tr(cfg_, "Windows masaüstü  |  C++17  |  Win32 çizici", "Windows desktop  |  C++17  |  Win32 renderer", "Escritorio Windows  |  C++17  |  Renderizador Win32")
     };
     int lineY = y + 130;
     for (const char* line : lines) {
@@ -2188,7 +2188,7 @@ void App::drawSettings() {
                buffer, (cfg_.getInt("hit_sound_freq", 880) - 400.f) / 1200.f,
                400.f, 1600.f, 20.f);
         renderer_.text(rightX, contentY + 356,
-                       tr(cfg_, "Hitmarker ve ses, her başarılı vuruşta tetiklenir.", "Hitmarker and sound trigger on every successful hit.", "El hitmarker y el sonido se activan en cada impacto exitoso."),
+                       tr(cfg_, "Hitmarker ve ses, her başarılı vuruşta tetiklenir.", "Hitmarker and sound trigger on every successful hit.", "El marcador de impacto y el sonido se activan en cada impacto exitoso."),
                        Palette::dim(), 11, false, false);
 
         button(kUiReset, rightX, contentY + contentH - 58, 190, 34,

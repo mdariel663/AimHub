@@ -271,11 +271,11 @@ public:
                                 ? ctx.stats.onTargetTime / ctx.stats.totalActiveTime
                                 : 0.f;
         renderer.text(ctx.w / 2, ctx.h - 76,
-                      tr(ctx.cfg, "SOL TUSU BASILI TUT - HEDEFI TAKIP ET", "HOLD LEFT CLICK - TRACK THE TARGET"),
+                      tr(ctx.cfg, "SOL TUSU BASILI TUT - HEDEFI TAKIP ET", "HOLD LEFT CLICK - TRACK THE TARGET", "MANTÉN PULSADO EL CLIC IZQUIERDO - SIGUE EL OBJETIVO"),
                       Palette::sub(), 13, false, true);
         renderer.bar(ctx.w / 2 - 150, ctx.h - 50, 300, 10, ratio, kColorCyan);
         char buffer[32];
-        std::snprintf(buffer, sizeof(buffer), tr(ctx.cfg, "HEDEFTE %.0f%%", "%.0f%% ON TARGET"), ratio * 100.f);
+        std::snprintf(buffer, sizeof(buffer), tr(ctx.cfg, "HEDEFTE %.0f%%", "%.0f%% ON TARGET", "%.0f%% EN EL OBJETIVO"), ratio * 100.f);
         renderer.textMono(ctx.w / 2, ctx.h - 32, buffer, Palette::text(), 12,
                           true, true);
     }
@@ -639,7 +639,7 @@ public:
     void draw(Renderer& renderer, const ModeContext& ctx) const override {
         drawTargets(renderer, targets_, ctx);
         char buffer[32];
-        std::snprintf(buffer, sizeof(buffer), tr(ctx.cfg, "SEVIYE %d", "LEVEL %d"), level_ + 1);
+        std::snprintf(buffer, sizeof(buffer), tr(ctx.cfg, "SEVIYE %d", "LEVEL %d", "NIVEL %d"), level_ + 1);
         renderer.textMono(ctx.w / 2, 88, buffer, Palette::gold(), 15, true, true);
     }
 
@@ -712,7 +712,7 @@ public:
     void draw(Renderer& renderer, const ModeContext& ctx) const override {
         drawTargets(renderer, targets_, ctx);
         renderer.text(ctx.w / 2, ctx.h - 70,
-                      tr(ctx.cfg, "HEDEF YORUNGEDE - KAMERAYI CEVIR", "TARGET IN ORBIT - TURN THE CAMERA"), Palette::sub(),
+                      tr(ctx.cfg, "HEDEF YORUNGEDE - KAMERAYI CEVIR", "TARGET IN ORBIT - TURN THE CAMERA", "OBJETIVO EN ÓRBITA - GIRA LA CÁMARA"), Palette::sub(),
                       12, false, true);
     }
 
@@ -810,21 +810,21 @@ public:
                           inZone(ctx) ? kColorCyan : kColorOrange, ctx.w, ctx.h);
         }
         std::vector<Target3D> shown = targets_.targets();
-        const char* hint = tr(ctx.cfg, "ETRAFINI TARA - HEDEFLER HER YONDE", "SCAN AROUND - TARGETS ARE EVERYWHERE");
+        const char* hint = tr(ctx.cfg, "ETRAFINI TARA - HEDEFLER HER YONDE", "SCAN AROUND - TARGETS ARE EVERYWHERE", "ESCANE A TU ALREDEDOR - OBJETIVOS EN TODAS PARTES");
         if (id_ == ModeID::Approach) {
-            hint = tr(ctx.cfg, "GRI HEDEF UZAKTA - YAKLASINCA VURABILIRSIN", "GRAY TARGET IS FAR - MOVE CLOSER TO HIT");
+            hint = tr(ctx.cfg, "GRI HEDEF UZAKTA - YAKLASINCA VURABILIRSIN", "GRAY TARGET IS FAR - MOVE CLOSER TO HIT", "OBJETIVO GRIS LEJANO - ACÉRCATE PARA GOLPEARLO");
             for (Target3D& t : shown) {
                 if (flatDistance(ctx.body, t.pos) > kRange) {
                     t.color = Color{120, 128, 148};
                 }
             }
         } else if (id_ == ModeID::Chase) {
-            hint = tr(ctx.cfg, "HEDEFLER PESINDE - DEGMEDEN VUR, GERI CEKIL", "TARGETS ARE CHASING - HIT AND BACK AWAY");
+            hint = tr(ctx.cfg, "HEDEFLER PESINDE - DEGMEDEN VUR, GERI CEKIL", "TARGETS ARE CHASING - HIT AND BACK AWAY", "OBJETIVOS TE PERSIGUEN - GOLPEA Y RETROCEDE");
         } else if (id_ == ModeID::Cover) {
-            hint = tr(ctx.cfg, "SUTUNLARIN ARKASINA BAK", "CHECK BEHIND THE PILLARS");
+            hint = tr(ctx.cfg, "SUTUNLARIN ARKASINA BAK", "CHECK BEHIND THE PILLARS", "MIRA DETRÁS DE LOS PILARES");
         } else if (id_ == ModeID::Zone) {
-            hint = inZone(ctx) ? tr(ctx.cfg, "BOLGEDESIN - ATES ET", "YOU ARE IN THE ZONE - FIRE")
-                               : tr(ctx.cfg, "HALKANIN ICINE GIR", "ENTER THE RING");
+            hint = inZone(ctx) ? tr(ctx.cfg, "BOLGEDESIN - ATES ET", "YOU ARE IN THE ZONE - FIRE", "ESTÁS EN LA ZONA - DISPARA")
+                               : tr(ctx.cfg, "HALKANIN ICINE GIR", "ENTER THE RING", "ENTRA EN EL ANILLO");
         }
         drawScene(renderer, ctx.camera, levelCrates(id_), shown, ctx.w, ctx.h);
         renderer.text(ctx.w / 2, 130, hint, Palette::text(), 13, true, true);
@@ -1197,7 +1197,7 @@ const char* modeDescription(ModeID id, const Config& cfg) {
         case ModeID::Tracking:
             return tr(cfg, "3 eksende kayan hedefi sol tusla takip et.", "Track a target moving on three axes. Hold left click.", "Sigue un objetivo que se mueve en tres ejes. Mantén clic izquierdo.");
         case ModeID::Strafing:
-            return tr(cfg, "Yatay seken hedefler. Takip + flick.", "Horizontally bouncing targets. Tracking + flicks.", "Objetivos que rebotan horizontalmente. Tracking + flicks.");
+            return tr(cfg, "Yatay seken hedefler. Takip + flick.", "Horizontally bouncing targets. Tracking + flicks.", "Objetivos que rebotan horizontalmente. Seguimiento + flicks.");
         case ModeID::Precision:
             return tr(cfg, "Uzak ve kucuk hedefler. Mikro hassasiyet.", "Small, distant targets. Micro precision.", "Objetivos pequeños y lejanos. Micro precisión.");
         case ModeID::Switch:
